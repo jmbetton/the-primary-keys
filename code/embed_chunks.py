@@ -1,8 +1,9 @@
-"""Turn chunk text into vectors with Vertex AI.
+"""Turn chunk text into vectors with Vertex AI and index them in Postgres.
 
 embed_texts() sends texts to the Vertex AI embedding model (gemini-embedding-001 by
 default) in batches and returns one vector per text. Report chunks are embedded as
 documents and search queries as queries, which the model treats differently.
+create_vector_index() builds the HNSW index that makes vector search fast.
 
 Settings come from .env: GCP_PROJECT_ID, GCP_LOCATION, EMBEDDING_MODEL and
 EMBEDDING_DIMS. Authentication uses Application Default Credentials (run
@@ -34,6 +35,11 @@ BATCH_SIZE = 100  # texts per request; 200 chunks (~96,000 tokens) also worked
 RETRY_ATTEMPTS = 6
 RETRY_STATUS_CODES = [429, 500, 502, 503, 504]  # rate limits and server errors
 TOO_LONG_MESSAGE = "longer than the maximum number of tokens"  # Vertex's 400 error
+
+CREATE_VECTOR_INDEX_SQL = """
+CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
+ON chunks USING hnsw (embedding vector_cosine_ops)
+"""
 
 
 @functools.cache
@@ -106,3 +112,15 @@ def embed_texts(texts, task):
 def embed_query(query):
     """Embed one search query, for the dashboard and the analysis."""
     return embed_texts([query], QUERY_TASK)[0]
+
+
+def create_vector_index(connection):
+    """Build the HNSW index on chunks.embedding if it does not exist yet.
+
+    Run it after the backlog is loaded: building the index once over all rows is
+    faster than updating it row by row. It uses cosine distance, the same distance
+    the searches use (the <=> operator).
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(CREATE_VECTOR_INDEX_SQL)
+    connection.commit()
