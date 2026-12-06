@@ -7,7 +7,8 @@ without sentence ends), and the units are packed into windows of about TARGET_WO
 words. Each window starts about OVERLAP_WORDS words before the previous one ended.
 
 Every chunk records its heading, pages and character offsets into full_text, so the
-dashboard can highlight it in the full report.
+dashboard can highlight it in the full report, and its word count, so searches can
+leave out very short chunks.
 """
 
 import bisect
@@ -282,6 +283,7 @@ def chunk_pages(pages):
         for first, last in pack_units(units):
             char_start = units[first][0]
             char_end = units[last - 1][1]
+            chunk_text = full_text[char_start:char_end]
             chunks.append(
                 {
                     "chunk_index": len(chunks),
@@ -290,7 +292,8 @@ def chunk_pages(pages):
                     "page_end": page_at(char_end - 1, page_offsets, page_numbers),
                     "char_start": char_start,
                     "char_end": char_end,
-                    "chunk_text": full_text[char_start:char_end],
+                    "chunk_text": chunk_text,
+                    "word_count": len(chunk_text.split()),
                     "chunker_version": CHUNKER_VERSION,
                 }
             )
