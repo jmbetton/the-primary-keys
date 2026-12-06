@@ -44,7 +44,11 @@ TIMEOUT_SECONDS = 60
 USER_AGENT = "the-primary-keys/1.0 (PJM report fetcher; python-requests)"
 
 # Content types PJM sends for each kind of report.
-EXPECTED_CONTENT = {".pdf": "application/pdf", ".htm": "text/html", ".html": "text/html"}
+EXPECTED_CONTENT = {
+    ".pdf": "application/pdf",
+    ".htm": "text/html",
+    ".html": "text/html",
+}
 
 
 def make_session():
@@ -187,17 +191,14 @@ def fetch_report(session, q_id, url, file_name):
     return reason
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--limit", type=int, help="only check the first N reports")
-    args = parser.parse_args()
-
+def run(limit=None):
+    """Check the reports (the first `limit`, if given) and download what's needed."""
     session = make_session()
     links = read_report_links(session)
     q_ids = read_queue_ids()
     reports, counts = plan_downloads(q_ids, links)
-    if args.limit:
-        reports = reports[: args.limit]
+    if limit:
+        reports = reports[:limit]
     print(
         f"{len(q_ids):,} projects in queues {FIRST_QUEUE}-{LAST_QUEUE}; "
         f"checking {len(reports):,} reports"
@@ -228,6 +229,13 @@ def main():
         "shared file",
     ]:
         print(f"  {outcome:>18}: {counts[outcome]:,}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--limit", type=int, help="only check the first N reports")
+    args = parser.parse_args()
+    run(args.limit)
 
 
 if __name__ == "__main__":
