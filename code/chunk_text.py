@@ -14,7 +14,7 @@ leave out very short chunks.
 import bisect
 import re
 
-CHUNKER_VERSION = "1"
+CHUNKER_VERSION = "2"  # 2: a known title followed by a dollar amount is a table cell
 
 TARGET_WORDS = 380  # about 500 tokens
 OVERLAP_WORDS = 60  # about 75 tokens
@@ -131,6 +131,15 @@ def numbered_heading_number(text):
     return int(match.group(1))
 
 
+def next_line_text(lines, index):
+    """Return the text of the first non-blank line after lines[index], or ""."""
+    for line in lines[index + 1 :]:
+        text = line.group().strip()
+        if text:
+            return text
+    return ""
+
+
 def find_sections(full_text):
     """Split full_text at heading lines.
 
@@ -140,6 +149,8 @@ def find_sections(full_text):
     MAX_SECTION_NUMBER_STEP. That rejects numbered table rows and list items. Once a
     report has used a numbered heading, unnumbered known titles no longer count, since
     in numbered reports they are table cells ("Attachment Facilities  $2,100,000").
+    In any report, a known title whose next line starts with "$" is a table cell too
+    ("System Reinforcements" then "$7,957,585" in a cost summary).
 
     Returns a list of (heading, body_start, body_end). The heading line itself is not
     part of the body. Text before the first heading gets the heading None.
@@ -148,7 +159,8 @@ def find_sections(full_text):
     heading = None
     body_start = 0
     last_number = 0
-    for line in LINE.finditer(full_text):
+    lines = list(LINE.finditer(full_text))
+    for index, line in enumerate(lines):
         text = " ".join(line.group().split())
         if not text or len(text.split()) > MAX_HEADING_WORDS:
             continue
@@ -159,6 +171,8 @@ def find_sections(full_text):
         ):
             number = None
         if number is None and (last_number > 0 or not is_known_heading(text)):
+            continue
+        if number is None and next_line_text(lines, index).startswith("$"):
             continue
         if number is not None:
             last_number = number
