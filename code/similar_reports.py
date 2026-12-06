@@ -76,19 +76,21 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
         FROM chunks
         WHERE document_id = %(document_id)s
           AND is_boilerplate = FALSE
+          AND word_count >= 15
           AND embedding IS NOT NULL;
     """
 
     similarity_query = """
         WITH source_chunks AS (
-            SELECT id, embedding
+            SELECT chunk_id, embedding
             FROM chunks
             WHERE document_id = %(document_id)s
               AND is_boilerplate = FALSE
+          AND word_count >= 15
               AND embedding IS NOT NULL
         )
         SELECT
-            source.id AS source_chunk_id,
+            source.chunk_id AS source_chunk_id,
             neighbor.document_id,
             1 - neighbor.distance AS similarity
         FROM source_chunks AS source
@@ -99,6 +101,7 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
             FROM chunks AS candidate
             WHERE candidate.document_id <> %(document_id)s
               AND candidate.is_boilerplate = FALSE
+              AND candidate.word_count >= 15
               AND candidate.embedding IS NOT NULL
             ORDER BY candidate.embedding <=> source.embedding
             LIMIT %(neighbors)s
