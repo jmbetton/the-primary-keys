@@ -10,6 +10,9 @@
 -- tables that already exist, so a changed column needs its own ALTER TABLE.
 -- The HNSW vector index is built after the embeddings are loaded (issue #6).
 
+-- Hide the "already exists, skipping" notices on reruns; errors still show.
+SET client_min_messages = warning;
+
 CREATE EXTENSION IF NOT EXISTS vector;
 
 
@@ -81,6 +84,9 @@ CREATE TABLE IF NOT EXISTS chunks (
     chunk_text       text NOT NULL,
     chunker_version  text,
     is_boilerplate   boolean NOT NULL DEFAULT false,
+    -- Searches skip very short chunks ("Short Circuit: None") with
+    -- WHERE NOT is_boilerplate AND word_count >= 15 (threshold set in #8).
+    word_count       integer,
 
     -- vector search
     embedding_model  text,
@@ -93,5 +99,8 @@ CREATE TABLE IF NOT EXISTS chunks (
     -- Also serves as the b-tree index on document_id (its first column).
     UNIQUE (document_id, chunk_index)
 );
+
+-- Adds word_count to a chunks table created before it was in the schema.
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS word_count integer;
 
 CREATE INDEX IF NOT EXISTS chunks_search_text_idx ON chunks USING gin (search_text);
