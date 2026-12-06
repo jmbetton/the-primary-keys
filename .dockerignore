@@ -1,0 +1,27 @@
+# Keep secrets, data and local clutter out of the build context.
+# The image only needs requirements.txt and code/.
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Git and editor files
+.git
+.gitignore
+.vscode
+.DS_Store
+
+# Data and outputs (reports live in the bucket or are mounted at run time)
+data/
+artifacts/
+*.dump
+
+# Not needed to run the pipeline
+eda/
+docs/
+README.md
+
+# Python caches
+__pycache__/
+*.pyc
