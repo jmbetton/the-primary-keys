@@ -116,7 +116,7 @@ finds the rows made by the old version and redoes only those.
 - `chunks`: `chunk_id` bigserial PK, `document_id` FK → `documents` ON DELETE CASCADE,
   `chunk_index`, `section_heading`, `page_start`, `page_end`, `char_start`, `char_end`
   (position in `documents.full_text`, for highlighting), `chunk_text`, `chunker_version`,
-  `is_boilerplate` boolean, `embedding_model`, `embedding vector(768)`,
+  `is_boilerplate` boolean, `word_count` int, `embedding_model`, `embedding vector(768)`,
   `search_text tsvector GENERATED ALWAYS AS (to_tsvector('english', chunk_text)) STORED`.
   - Indexes: HNSW on `embedding` (`vector_cosine_ops`), GIN on `search_text`, b-tree on
     `document_id`.
@@ -185,6 +185,13 @@ PJM site ──JOB 1 fetch (weekly)──▶ storage (bucket) ──JOB 2 proces
    After a run, one SQL UPDATE sets `is_boilerplate` on chunks whose normalized text
    appears in more than 20% of documents (the Preface/Introduction template text repeats
    in every SIS). Searches filter `NOT is_boilerplate`. Nothing is deleted.
+
+   Searches also leave out very short chunks with `word_count >= 15` (15 is a placeholder
+   until the retrieval check in #8 settles it). A heading with "None" under it ranks high
+   on the heading alone, e.g. "Short Circuit: None found to be overdutied" was the top hit
+   for "circuit breaker replacement" in a 6-report test. The rows stay, so the "no
+   upgrades" check (#8) still counts "System Reinforcements: None". `is_boilerplate` and
+   `word_count` are for search only; analysis queries don't filter on them.
 4. **Backlog run** (`pipeline.py`): load → fetch → process, all on N reports with
    `--limit N`. Run inside the same Docker image as the cloud jobs (`docker run`, with
    `.env` and GCP credentials mounted), so Tesseract and every library match the cloud.
@@ -220,9 +227,9 @@ PJM site ──JOB 1 fetch (weekly)──▶ storage (bucket) ──JOB 2 proces
 | Cloud Scheduler (2 jobs) | free (3 jobs per billing account) |
 | **Cloud SQL** `db-f1-micro` + 10 GB SSD (\$0.0105/hour + ~\$0.17/GB-month) | **~\$9.40 per month**, the one ongoing cost |
 
-The free-trial credit on the account we used in class ends around **Dec 5**, so the
-GCP project needs a billing account before then. Create the Cloud SQL instance only when
-the backlog is ready to move, and stop or delete it after grading.
+Everything runs in Josh's GCP project on his 60-day free trial, which lasts past the
+presentation, so the costs above come out of the trial credit. Create the Cloud SQL
+instance only when the backlog is ready to move, and stop or delete it after grading.
 
 ## Analysis (`analysis.py`)
 
@@ -313,22 +320,22 @@ sharing a `pg_dump` is acceptable.
 ## GitHub issues (each = branch → PR → merge)
 
 Every member needs **≥2 issues and ≥5 meaningful commits merged to main**. The group
-needs ≥30 commits. Suggested split (names are placeholders; the group assigns):
+needs ≥30 commits. Owners as of Dec 6:
 
-| # | Issue | Suggested owner (group assigns) |
+| # | Issue | Owner |
 |---|---|---|
-| [#1](https://github.com/jmbetton/the-primary-keys/issues/1) | Repo setup: requirements.txt, .gitignore, `.env.example`, docker-compose, Dockerfile (with Tesseract), GCP project + bucket, README skeleton | A |
-| [#2](https://github.com/jmbetton/the-primary-keys/issues/2) | `sql/schema.sql` (`projects`, `documents`, `chunks`) + `db.py` + `load_queue.py` | B |
+| [#1](https://github.com/jmbetton/the-primary-keys/issues/1) | Repo setup: requirements.txt, .gitignore, `.env.example`, docker-compose, Dockerfile (with Tesseract), GCP project + bucket, README skeleton | Josh |
+| [#2](https://github.com/jmbetton/the-primary-keys/issues/2) | `sql/schema.sql` (`projects`, `documents`, `chunks`) + `db.py` + `load_queue.py` | Josh |
 | [#3](https://github.com/jmbetton/the-primary-keys/issues/3) | `storage.py` + `fetch_reports.py` (job 1: download only new/changed reports) | Josh |
-| [#4](https://github.com/jmbetton/the-primary-keys/issues/4) | `extract_text.py`: PyMuPDF + per-page character check + Tesseract fallback | A |
-| [#5](https://github.com/jmbetton/the-primary-keys/issues/5) | `chunk_text.py`: heading-aware chunker with overlap + boilerplate flag | B |
+| [#4](https://github.com/jmbetton/the-primary-keys/issues/4) | `extract_text.py`: PyMuPDF + per-page character check + Tesseract fallback | Josh |
+| [#5](https://github.com/jmbetton/the-primary-keys/issues/5) | `chunk_text.py`: heading-aware chunker with overlap + boilerplate flag | Will |
 | [#6](https://github.com/jmbetton/the-primary-keys/issues/6) | `embed_chunks.py` (Vertex AI) + HNSW index | Will |
-| [#7](https://github.com/jmbetton/the-primary-keys/issues/7) | `process_reports.py` (job 2) + `pipeline.py` backlog run + `--limit` | C |
-| [#14](https://github.com/jmbetton/the-primary-keys/issues/14) | Move to Google Cloud: Cloud SQL, Cloud Run jobs, Cloud Scheduler | Will + 1 |
-| [#8](https://github.com/jmbetton/the-primary-keys/issues/8) | Upgrade query texts + `eval_retrieval.py` labels | Will + 1 |
-| [#9](https://github.com/jmbetton/the-primary-keys/issues/9) | `analysis.py` + charts | B / C |
-| [#10](https://github.com/jmbetton/the-primary-keys/issues/10) | `app.py` Streamlit dashboard + similar reports | A / Will |
-| [#11](https://github.com/jmbetton/the-primary-keys/issues/11) | README: data documentation (LBNL columns used, what's missing, PJM SIS docs) | C |
+| [#7](https://github.com/jmbetton/the-primary-keys/issues/7) | `process_reports.py` (job 2) + `pipeline.py` backlog run + `--limit` | Will |
+| [#14](https://github.com/jmbetton/the-primary-keys/issues/14) | Move to Google Cloud: Cloud SQL, Cloud Run jobs, Cloud Scheduler | open |
+| [#8](https://github.com/jmbetton/the-primary-keys/issues/8) | Upgrade query texts + `eval_retrieval.py` labels | Will |
+| [#9](https://github.com/jmbetton/the-primary-keys/issues/9) | `analysis.py` + charts | Ramy |
+| [#10](https://github.com/jmbetton/the-primary-keys/issues/10) | `app.py` Streamlit dashboard + similar reports | Ramy |
+| [#11](https://github.com/jmbetton/the-primary-keys/issues/11) | README: data documentation (LBNL columns used, what's missing, PJM SIS docs) | open |
 | [#12](https://github.com/jmbetton/the-primary-keys/issues/12) | README: methodology, findings, limitations, extensions; final black/docstring cleanup pass | all |
 
 ## Timeline
@@ -337,7 +344,7 @@ needs ≥30 commits. Suggested split (names are placeholders; the group assigns)
   embedder → DB design and the scheduled cloud jobs (this update).
 - **By Thu Dec 3 (work day):** issues 1–2 merged; 3–5 in progress; the Docker image
   builds with Tesseract.
-- **Before Fri Dec 5:** billing in place on the GCP project, since the free trial ends.
+- **Dec 6:** GCP settled: Josh's project, 60-day free trial; Vertex AI API on and tested.
 - **By Sun Dec 6:** issues 3–7 merged; backlog run done locally.
 - **By Tue Dec 8:** Cloud SQL loaded; both cloud jobs and schedulers running; issues
   8–10 first versions.
