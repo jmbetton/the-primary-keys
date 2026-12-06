@@ -1,23 +1,34 @@
-"""Check how often search finds the right report for hand-labeled queries.
+"""Check how often search finds the right report and passage for labeled queries.
 
-Reads data/eval_queries.csv: one row per query, with the queue IDs of the reports
-that answer it and, optionally, part of the section heading the answer is in. Each
-query is run two ways over the chunks table:
+Reads a CSV of labeled queries (data/eval_queries.csv by default). Each row has a
+query, its kind ("paraphrase" or "named"), the queue IDs of the reports that answer
+it, and optionally a short quote ("evidence") from the answer passage; several
+quotes are separated by "|".
+
+Before scoring, every report whose full text contains one of a query's quotes is
+added to its answers, so standard paragraphs that appear in many reports are not
+counted as misses. (A report that says the same thing in other words is not found
+this way; check misses by hand.)
+
+Each query is run two ways over the chunks table:
 - vector search: the query's embedding, nearest chunks by cosine distance
 - keyword search: Postgres full-text search on chunks.search_text, matching any of
   the query's words and ranked by ts_rank_cd (requiring every word, as
   websearch_to_tsquery does, finds nothing for most natural-language queries)
 
-A query is a hit when one of the top K chunks comes from a labeled report (and from
-a matching section, if the label names one). recall@K is the share of queries that
-are hits. Both searches skip boilerplate and chunks under --min-words words, as the
-dashboard does.
+Both skip boilerplate and chunks under --min-words words, as the dashboard does.
+A search scores two ways:
+- right report: one of the top K chunks comes from an answer report
+- right passage: such a chunk also contains the start of one of the quotes
+recall@K is the share of queries with a hit; queries without quotes are left out of
+the passage score.
 
-Run:  python code/eval_retrieval.py [--k 5] [--min-words 15] [--labels FILE]
+Run:  python code/eval_retrieval.py [--labels FILE] [--k 5] [--min-words 15]
 """
 
 import argparse
 import csv
+import re
 from pathlib import Path
 
 import numpy as np
@@ -28,9 +39,10 @@ from upgrade_queries import MIN_SEARCH_WORDS
 
 LABELS_PATH = Path(__file__).resolve().parent.parent / "data" / "eval_queries.csv"
 DEFAULT_K = 5
+EVIDENCE_WORDS = 8  # a passage matches if it contains this many words of a quote
 
 VECTOR_SQL = """
-SELECT d.queue_id, c.section_heading
+SELECT d.queue_id, c.section_heading, c.chunk_text
 FROM chunks AS c
 JOIN documents AS d USING (document_id)
 WHERE NOT c.is_boilerplate
@@ -45,7 +57,7 @@ WITH query AS (
     SELECT replace(plainto_tsquery('english', %(query)s)::text, '&', '|')::tsquery
         AS terms
 )
-SELECT d.queue_id, c.section_heading
+SELECT d.queue_id, c.section_heading, c.chunk_text
 FROM chunks AS c
 JOIN documents AS d USING (document_id)
 CROSS JOIN query
@@ -56,13 +68,23 @@ ORDER BY ts_rank_cd(c.search_text, query.terms) DESC
 LIMIT %(k)s
 """
 
+# Same normalization as normalize() below, so quotes match regardless of case,
+# punctuation, line breaks or page layout.
+REPORTS_WITH_TEXT_SQL = """
+SELECT queue_id
+FROM documents
+WHERE position(%(text)s IN regexp_replace(lower(full_text), '[^a-z0-9%%$.]+', ' ', 'g'))
+    > 0
+"""
+
+
+def normalize(text):
+    """Lowercase and keep only letters, digits, %, $ and dots, single-spaced."""
+    return " ".join(re.sub(r"[^a-z0-9%$.]+", " ", text.lower()).split())
+
 
 def read_labels(path=LABELS_PATH):
-    """Read the labeled queries.
-
-    Columns: query, kind ("paraphrase" or "named"), queue_ids (separated by ";"),
-    section (optional part of the heading, e.g. "system reinforcements"), notes.
-    """
+    """Read the labeled queries from a CSV file (see the module docstring)."""
     with open(path, encoding="utf-8", newline="") as file:
         labels = []
         for row in csv.DictReader(file):
@@ -71,13 +93,34 @@ def read_labels(path=LABELS_PATH):
                 for queue_id in row["queue_ids"].split(";")
                 if queue_id.strip()
             }
-            row["section"] = row["section"].strip().lower()
+            row["evidence"] = [
+                " ".join(normalize(quote).split()[:EVIDENCE_WORDS])
+                for quote in (row.get("evidence") or "").split("|")
+                if normalize(quote)
+            ]
             labels.append(row)
     return labels
 
 
+def add_reports_with_evidence(connection, labels):
+    """Add every report whose full text contains one of a label's quotes.
+
+    Returns how many answers were added in total.
+    """
+    added = 0
+    with connection.cursor() as cursor:
+        for label in labels:
+            for quote in label["evidence"]:
+                cursor.execute(REPORTS_WITH_TEXT_SQL, {"text": quote})
+                for (queue_id,) in cursor.fetchall():
+                    if queue_id not in label["queue_ids"]:
+                        label["queue_ids"].add(queue_id)
+                        added += 1
+    return added
+
+
 def vector_search(connection, query, k, min_words):
-    """Return the top k (queue_id, section_heading) pairs by embedding distance."""
+    """Return the top k (queue_id, heading, chunk_text) rows by embedding distance."""
     parameters = {
         "query_vector": np.array(embed_query(query)),
         "model": EMBEDDING_MODEL,
@@ -90,69 +133,104 @@ def vector_search(connection, query, k, min_words):
 
 
 def keyword_search(connection, query, k, min_words):
-    """Return the top k (queue_id, section_heading) pairs by full-text rank."""
+    """Return the top k (queue_id, heading, chunk_text) rows by full-text rank."""
     parameters = {"query": query, "min_words": min_words, "k": k}
     with connection.cursor() as cursor:
         cursor.execute(KEYWORD_SQL, parameters)
         return cursor.fetchall()
 
 
-def first_hit_rank(results, label):
-    """Return the rank (1 = top) of the first correct result, or None if none is."""
-    for rank, (queue_id, heading) in enumerate(results, start=1):
-        if queue_id not in label["queue_ids"]:
-            continue
-        if label["section"] and label["section"] not in (heading or "").lower():
-            continue
-        return rank
+def is_right_report(result, label):
+    """True if a result comes from one of the answer reports."""
+    queue_id, _heading, _chunk_text = result
+    return queue_id in label["queue_ids"]
+
+
+def is_right_passage(result, label):
+    """True if a result is from an answer report and contains a quote's start."""
+    if not is_right_report(result, label):
+        return False
+    chunk_text = normalize(result[2])
+    return any(quote in chunk_text for quote in label["evidence"])
+
+
+def first_rank(results, label, check):
+    """Return the rank (1 = top) of the first result that passes check, or None."""
+    for rank, result in enumerate(results, start=1):
+        if check(result, label):
+            return rank
     return None
 
 
 def recall(ranks):
-    """Share of queries with a correct result in the top K."""
+    """Share of queries with a hit in the top K (None ranks are misses)."""
     if not ranks:
-        return 0.0
+        return None
     return sum(rank is not None for rank in ranks) / len(ranks)
+
+
+def show(rank):
+    """Format a rank for the tables."""
+    return str(rank) if rank else "–"
+
+
+def show_share(share):
+    """Format a recall share for the tables."""
+    return "n/a" if share is None else f"{share:.0%}"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--labels", type=Path, default=LABELS_PATH)
     parser.add_argument("--k", type=int, default=DEFAULT_K)
     parser.add_argument("--min-words", type=int, default=MIN_SEARCH_WORDS)
-    parser.add_argument("--labels", type=Path, default=LABELS_PATH)
     args = parser.parse_args()
 
     labels = read_labels(args.labels)
-    results = []
+    rows = []
     with get_connection() as connection:
+        added = add_reports_with_evidence(connection, labels)
         for label in labels:
             query = label["query"]
-            vector_rank = first_hit_rank(
-                vector_search(connection, query, args.k, args.min_words), label
-            )
-            keyword_rank = first_hit_rank(
-                keyword_search(connection, query, args.k, args.min_words), label
-            )
-            results.append((label, vector_rank, keyword_rank))
+            searches = {
+                "vector": vector_search(connection, query, args.k, args.min_words),
+                "keyword": keyword_search(connection, query, args.k, args.min_words),
+            }
+            row = {"label": label}
+            for method, results in searches.items():
+                row[f"{method}_report"] = first_rank(results, label, is_right_report)
+                row[f"{method}_passage"] = first_rank(results, label, is_right_passage)
+            rows.append(row)
 
-    print(f"Per query (rank of the first correct result in the top {args.k}):\n")
+    print(
+        f"{args.labels.name}: {len(labels)} queries, {added} answers added from quotes"
+    )
+    print(f"\nRank of the first right report / right passage in the top {args.k}:\n")
     print("| Query | Kind | Vector | Keyword |")
     print("|---|---|---|---|")
-    for label, vector_rank, keyword_rank in results:
-        print(
-            f"| {label['query']} | {label['kind']} "
-            f"| {vector_rank or '–'} | {keyword_rank or '–'} |"
-        )
+    for row in rows:
+        label = row["label"]
+        vector = f"{show(row['vector_report'])} / {show(row['vector_passage'])}"
+        keyword = f"{show(row['keyword_report'])} / {show(row['keyword_passage'])}"
+        print(f"| {label['query']} | {label['kind']} | {vector} | {keyword} |")
 
     print(f"\nrecall@{args.k} (chunks under {args.min_words} words skipped):\n")
-    print("| Queries | Count | Vector search | Keyword search |")
-    print("|---|---|---|---|")
-    kinds = sorted({label["kind"] for label in labels})
+    print(
+        "| Queries | Count | Vector: report | Vector: passage "
+        "| Keyword: report | Keyword: passage |"
+    )
+    print("|---|---|---|---|---|---|")
+    kinds = sorted({row["label"]["kind"] for row in rows})
     for kind in ["all"] + kinds:
-        rows = [row for row in results if kind == "all" or row[0]["kind"] == kind]
-        vector_recall = recall([row[1] for row in rows])
-        keyword_recall = recall([row[2] for row in rows])
-        print(f"| {kind} | {len(rows)} | {vector_recall:.0%} | {keyword_recall:.0%} |")
+        group = [row for row in rows if kind == "all" or row["label"]["kind"] == kind]
+        with_quotes = [row for row in group if row["label"]["evidence"]]
+        cells = [
+            show_share(recall([row["vector_report"] for row in group])),
+            show_share(recall([row["vector_passage"] for row in with_quotes])),
+            show_share(recall([row["keyword_report"] for row in group])),
+            show_share(recall([row["keyword_passage"] for row in with_quotes])),
+        ]
+        print(f"| {kind} | {len(group)} | " + " | ".join(cells) + " |")
 
 
 if __name__ == "__main__":
