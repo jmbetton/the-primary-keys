@@ -9,7 +9,7 @@ sys.path.insert(
 )
 
 from db import get_connection
-from search_queries import exact_project_lookup, semantic_search
+from search_queries import exact_project_lookup, semantic_search, get_report_details
 from embed_chunks import embed_query
 
 st.set_page_config(
@@ -25,6 +25,51 @@ st.sidebar.header("Project Filters")
 @st.cache_data(show_spinner=False)
 def cached_query_embedding(query):
     return embed_query(query)
+
+
+# Report review popup.
+@st.dialog("Report Review", width="large")
+def show_report(result):
+
+    try:
+        with get_connection() as conn:
+            report = get_report_details(
+                conn, result["document_id"]
+            )
+
+    except Exception as error:
+        st.error(f"Unable to retrieve report: {error}")
+        return
+
+    if not report:
+        st.warning("Report not found.")
+        return
+
+    st.subheader(
+        report["project_name"] or "Unnamed Project"
+    )
+
+    st.write("Queue ID:", report["queue_id"])
+    st.write("Substation:", report["poi_name"])
+    st.write("Fuel Type:", report["type_clean"])
+    st.write("Status:", report["q_status"])
+    st.write("State:", report["state"])
+    st.write("County:", report["county"])
+    st.write("Capacity (MW):", report["mw_1"])
+    st.write("Developer:", report["developer"])
+
+    if report["source_url"]:
+        st.link_button(
+            "Open Original PJM Report",
+            report["source_url"]
+        )
+
+    st.divider()
+    st.subheader("Full Report")
+
+    st.text(
+        report["full_text"] or "Report text unavailable."
+    )
 
 
 # Semantic search interface.
@@ -93,10 +138,13 @@ if results:
 
         with st.container(border=True):
 
-            st.markdown(
-                f"**{result['queue_id']} — "
-                f"{result['project_name'] or 'Unnamed project'}**"
-            )
+            if st.button(
+                f"{result['queue_id']} — "
+                f"{result['project_name'] or 'Unnamed project'}",
+                type="tertiary",
+                key=f"report_{result['document_id']}"
+            ):
+                show_report(result)
 
             st.write("Substation:", result["poi_name"])
             st.write("Fuel Type:", result["type_clean"])
