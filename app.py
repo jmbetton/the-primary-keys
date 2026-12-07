@@ -323,3 +323,91 @@ if results:
 
 elif "search_results" in st.session_state:
     st.info("No matching reports found.")
+
+
+# Network reinforcement findings.
+from search_queries import get_reinforcement_findings
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def load_reinforcement_findings(filters):
+    with get_connection() as conn:
+        return get_reinforcement_findings(
+            conn, **filters
+        )
+
+
+st.divider()
+st.header("Network Upgrade Findings")
+
+st.caption(
+    "Analyze network reinforcement requirements "
+    "across projects using the selected filters."
+)
+
+if st.button("Generate Findings"):
+    try:
+        with st.spinner("Analyzing report findings..."):
+            findings = load_reinforcement_findings(
+                active_filters
+            )
+
+        st.session_state["reinforcement_findings"] = findings
+
+    except Exception as error:
+        st.session_state.pop(
+            "reinforcement_findings", None
+        )
+        st.error(f"Unable to generate findings: {error}")
+
+
+findings = st.session_state.get(
+    "reinforcement_findings", []
+)
+
+if findings:
+    import pandas as pd
+
+    st.metric("Total Projects Analyzed", len(findings))
+
+    chart_columns = st.columns(2)
+
+    for column, key, title in [
+        (
+            chart_columns[0],
+            "caused",
+            "Projects Causing Network Upgrades"
+        ),
+        (
+            chart_columns[1],
+            "share",
+            "Projects Sharing Upgrade Costs"
+        )
+    ]:
+        counts = {
+            "Yes": sum(
+                item[key] is True for item in findings
+            ),
+            "No": sum(
+                item[key] is False for item in findings
+            ),
+            "Unclear": sum(
+                item[key] is None for item in findings
+            )
+        }
+
+        chart_data = pd.DataFrame(
+            list(counts.items()),
+            columns=["Classification", "Projects"]
+        ).set_index("Classification")
+
+        with column:
+            st.subheader(title)
+            st.bar_chart(chart_data)
+
+    st.caption(
+        "Unclear findings require additional manual review."
+    )
+
+elif "reinforcement_findings" in st.session_state:
+    st.info("No projects matched the selected filters.")
