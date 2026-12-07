@@ -142,3 +142,43 @@ def semantic_search(conn, query_embedding, limit=20):
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, parameters)
         return cursor.fetchall()
+
+
+def get_report_details(conn, document_id):
+    """Retrieve the full report and associated project information."""
+
+    query = """
+        SELECT
+            d.document_id,
+            d.queue_id,
+            d.file_name,
+            d.source_url,
+            d.full_text,
+            d.page_count,
+            d.file_format,
+            p.project_name,
+            p.poi_name,
+            p.type_clean,
+            p.q_status,
+            p.state,
+            p.county,
+            p.mw_1,
+            p.q_year,
+            p.developer
+
+        FROM documents AS d
+
+        JOIN projects AS p
+            ON d.queue_id = p.q_id
+
+        WHERE d.document_id = %(document_id)s
+          AND d.status = 'processed';
+    """
+
+    parameters = {
+        "document_id": document_id
+    }
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+        return cursor.fetchone()
