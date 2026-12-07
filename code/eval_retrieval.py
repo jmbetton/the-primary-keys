@@ -52,6 +52,12 @@ ORDER BY c.embedding <=> %(query_vector)s
 LIMIT %(k)s
 """
 
+# The HNSW index hands back only the 40 nearest chunks (hnsw.ef_search), and the
+# WHERE filters above run on those 40. If all 40 are boilerplate or short, the
+# search returns nothing. Iterative scan (pgvector 0.8+) keeps reading the index
+# until it has k rows that pass the filters.
+ITERATIVE_SCAN_SQL = "SET hnsw.iterative_scan = relaxed_order"
+
 KEYWORD_SQL = """
 WITH query AS (
     SELECT replace(plainto_tsquery('english', %(query)s)::text, '&', '|')::tsquery
@@ -128,6 +134,7 @@ def vector_search(connection, query, k, min_words):
         "k": k,
     }
     with connection.cursor() as cursor:
+        cursor.execute(ITERATIVE_SCAN_SQL)
         cursor.execute(VECTOR_SQL, parameters)
         return cursor.fetchall()
 
