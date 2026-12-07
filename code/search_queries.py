@@ -345,3 +345,97 @@ def get_reinforcement_findings(
                 project[key] = False
 
     return list(projects.values())
+
+
+def search_upgrade_category(
+    conn, query_embedding, limit=50,
+    fuel_types=None, statuses=None, queue_ids=None
+):
+    """Find relevant passages within reinforcement sections."""
+
+    from upgrade_queries import (
+        REINFORCEMENT_HEADING_PATTERN,
+        MIN_SEARCH_WORDS
+    )
+
+    if limit <= 0:
+        return []
+
+    if len(query_embedding) != 768:
+        raise ValueError("Expected a 768-dimensional embedding")
+
+    query = """
+        WITH best_matches AS (
+            SELECT DISTINCT ON (d.queue_id)
+                d.queue_id,
+                d.document_id,
+                d.file_name,
+                d.source_url,
+                p.project_name,
+                p.poi_name,
+                p.type_clean,
+                p.q_status,
+                p.mw_1,
+                c.chunk_text,
+                c.section_heading,
+                c.char_start,
+                c.char_end,
+                c.embedding <=> %(embedding)s::vector
+                    AS distance
+
+            FROM chunks AS c
+
+            JOIN documents AS d
+                ON c.document_id = d.document_id
+
+            JOIN projects AS p
+                ON d.queue_id = p.q_id
+
+            WHERE c.is_boilerplate = FALSE
+              AND c.embedding IS NOT NULL
+              AND c.word_count >= %(min_words)s
+              AND d.status = 'processed'
+              AND c.section_heading ILIKE %(heading)s
+              AND (
+                  %(fuel_types)s::text[] IS NULL
+                  OR p.type_clean = ANY(%(fuel_types)s::text[])
+              )
+              AND (
+                  %(statuses)s::text[] IS NULL
+                  OR p.q_status = ANY(%(statuses)s::text[])
+              )
+              AND (
+                  %(queue_ids)s::text[] IS NULL
+                  OR p.q_id = ANY(%(queue_ids)s::text[])
+              )
+
+            ORDER BY
+                d.queue_id,
+                distance ASC,
+                c.chunk_id
+        )
+
+        SELECT
+            best_matches.*,
+            1 - distance AS similarity
+
+        FROM best_matches
+
+        ORDER BY distance ASC, queue_id
+
+        LIMIT %(limit)s;
+    """
+
+    parameters = {
+        "embedding": str(list(query_embedding)),
+        "min_words": MIN_SEARCH_WORDS,
+        "heading": REINFORCEMENT_HEADING_PATTERN,
+        "fuel_types": fuel_types or None,
+        "statuses": statuses or None,
+        "queue_ids": queue_ids or None,
+        "limit": limit
+    }
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+        return cursor.fetchall()
