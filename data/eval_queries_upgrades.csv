@@ -1,21 +1,66 @@
-query,kind,queue_ids,evidence,notes
-battery storage project that forced a rebuild of about ten miles of high voltage line,paraphrase,AG1-137,Rebuild 10.55 miles of 230 kV Line 260 from Grottoes to Harrisonburg,caused; $15.8M
-wind farm paying for a cheap study on a long line where the full fix could run around 80 million dollars,paraphrase,AE1-193,sag study will be required for the entire 40.64 miles,sag study $162K vs ~$81M rebuild
-small gas plant where the report lists a big line upgrade but the plant owes nothing for it,paraphrase,AE1-123,Reconductor the Columbia Big Pine,$20.15M reconductor allocated $0
-solar farm that needs an old wave trap swapped out at a substation,paraphrase,AC1-069;AG1-195,replacing the 1200A wave trap | Replace Wave Trap at Charlottesville terminal,two different wave traps
-tiny landfill gas generator that only needed some poles a switch and a meter,paraphrase,X2-038,"Install poles, switch, and 12.47kV net meter facility",no network upgrades
-coal plant trying to increase its output that needed no grid upgrades at all,paraphrase,Y3-073,uprating of the coal fueled facility,no network upgrades
-solar project that has to build a brand new switching station just to plug into the grid,paraphrase,AE1-072;X4-011,Establish the new 230 kV AE1-072 Switching Substation | into proposed Rockdale Road Switching Station,connection work
-wind project whose share of an upgrade got bigger after the upgrade cost jumped from 12 million to 55 million,paraphrase,AD2-038,Cost increased from $12M to $55M,14.4% share ($7.96M)
-small solar farm that overloads lines if a breaker gets stuck and has to rewire about six miles of line,paraphrase,X4-011,Reconductor 6.05 mile line,caused
-solar plus battery project that has to chip in on several different line rebuilds,paraphrase,AG1-195,Rebuild 8.72 miles of 230 kV Line 2054,several shares
-how much does the project pay toward rebuilding the Everetts to Greenville line,named,AE1-072,Rebuild 20.5 miles of Dominion 230 kV Line,7.57% share ($2.3M)
-does the gas uprate have to pay for the Dresden transformer overload,named,AD1-039,Install 345 kV bus tie 5-20 circuit breaker,baseline upgrade; pays nothing
-who fixes the Fruitland Pemberton 69 kV line overload,named,AB2-033,will require completion of PJM Supplemental Project s0820,supplemental project
-Losantville wind farm sag study cost,named,AC2-177,A Sag Study will be required on the 2.0 mile section,share of $15K study
-did the Englishtown solar project need any grid upgrades,named,W3-156,,"no network upgrades (answer is a short ""None"" section)"
-which projects share the cost of rebuilding the Mt Eagle to Charlottesville line,named,AG1-137;AG1-195,Rebuild 6.47 miles of 230 kV Line 2028 from Mt Eagle to Charlottesville,shared rebuild
-what caused the overload on the Adkins Beatty 345 kV line,named,AC1-069,To relieve the Adkins – Beatty 345 kV line overload,caused
-does the wind farm pay anything for the Stillwell Dumont line sag fix,named,AD2-038;AE1-193,N4058,both list upgrade N4058 at $0
-who pays for reconductoring the Columbia Big Pine to Garretts Run 138 kV line,named,AE1-123,Reconductor the Columbia Big Pine,allocated $0
-overloads after a stuck breaker at McConnellsburg,named,X4-011,McConnellsburg 138kV bus tie breaker failure,caused
+query,kind,queue_ids,evidence,notes,fuel
+battery storage project that forced a rebuild of about ten miles of high voltage line,paraphrase,AG1-137,Rebuild 10.55 miles of 230 kV Line 260 from Grottoes to Harrisonburg,caused; $15.8M,Battery
+wind farm paying for a cheap study on a long line where the full fix could run around 80 million dollars,paraphrase,AE1-193,sag study will be required for the entire 40.64 miles,sag study $162K vs ~$81M rebuild,Wind
+small gas plant where the report lists a big line upgrade but the plant owes nothing for it,paraphrase,AE1-123,Reconductor the Columbia Big Pine,$20.15M reconductor allocated $0,Gas
+solar farm that needs an old wave trap swapped out at a substation,paraphrase,AC1-069;AG1-195,replacing the 1200A wave trap | Replace Wave Trap at Charlottesville terminal,two different wave traps,Solar
+tiny landfill gas generator that only needed some poles a switch and a meter,paraphrase,X2-038,"Install poles, switch, and 12.47kV net meter facility",no network upgrades,Other
+coal plant trying to increase its output that needed no grid upgrades at all,paraphrase,Y3-073,uprating of the coal fueled facility,no network upgrades,Coal
+solar project that has to build a brand new switching station just to plug into the grid,paraphrase,AE1-072;X4-011,Establish the new 230 kV AE1-072 Switching Substation | into proposed Rockdale Road Switching Station,connection work,Solar
+wind project whose share of an upgrade got bigger after the upgrade cost jumped from 12 million to 55 million,paraphrase,AD2-038,Cost increased from $12M to $55M,14.4% share ($7.96M),Wind
+small solar farm that overloads lines if a breaker gets stuck and has to rewire about six miles of line,paraphrase,X4-011,Reconductor 6.05 mile line,caused,Solar
+solar plus battery project that has to chip in on several different line rebuilds,paraphrase,AG1-195,Rebuild 8.72 miles of 230 kV Line 2054,several shares,Solar+Battery
+how much does the project pay toward rebuilding the Everetts to Greenville line,named,AE1-072,Rebuild 20.5 miles of Dominion 230 kV Line,7.57% share ($2.3M),
+does the gas uprate have to pay for the Dresden transformer overload,named,AD1-039,Install 345 kV bus tie 5-20 circuit breaker,baseline upgrade; pays nothing,
+who fixes the Fruitland Pemberton 69 kV line overload,named,AB2-033,will require completion of PJM Supplemental Project s0820,supplemental project,
+Losantville wind farm sag study cost,named,AC2-177,A Sag Study will be required on the 2.0 mile section,share of $15K study,
+did the Englishtown solar project need any grid upgrades,named,W3-156,,"no network upgrades (answer is a short ""None"" section)",
+which projects share the cost of rebuilding the Mt Eagle to Charlottesville line,named,AG1-137;AG1-195,Rebuild 6.47 miles of 230 kV Line 2028 from Mt Eagle to Charlottesville,shared rebuild,
+what caused the overload on the Adkins Beatty 345 kV line,named,AC1-069,To relieve the Adkins – Beatty 345 kV line overload,caused,
+does the wind farm pay anything for the Stillwell Dumont line sag fix,named,AD2-038;AE1-193,N4058,both list upgrade N4058 at $0,
+who pays for reconductoring the Columbia Big Pine to Garretts Run 138 kV line,named,AE1-123,Reconductor the Columbia Big Pine,allocated $0,
+overloads after a stuck breaker at McConnellsburg,named,X4-011,McConnellsburg 138kV bus tie breaker failure,caused,
+what does it take to fix the Homer City 345/230 kV transformer overload,named,AA1-082,In order to mitigate the Homer City 345/230 kV transformer overload: Adding a new,"caused; new 500/345 kV transformer + 500 kV yard, $33.8M fully allocated",
+what share of the Ridgeley - Cumberland 138 kV line upgrade does the battery project pay,named,AB1-076,"The cost allocation is as follows (between AB1-065 and AB1-076):|3. Reconductor the Ridgeley-Cumberland 138 kV circuit, approximately 1.0",contributor; pays 60.6% ($1.17M of $1.93M),
+what upgrades are needed for the Dale to JK Smith 138 kV line overload,named,AB2-054,Increase MOT of Dale-JK Smith 138kv line section 954 MCM 54x7 ACSR,"caused; raise MOT + Dale bus + relay, $1.2M",
+how much does the project owe for the wave trap on the Elmont-Ladysmith 500 kV line,named,AB2-068,Reinforcement: In order to mitigate the Elmont-Ladysmith 500 kV line overload. Replace,"caused; $700k wave trap, pays 60% ($420k)",
+what is required to relieve the Kammer to George Washington 138 kV overload,named,AB2-093,Reconductor 0.08 miles of the ACSR 1590 (54/19) Falcon conductor section 2,"caused; reconductor 0.08 mi + 2 wavetraps, $300k",
+how much is the 2-mile rebuild of the Clubhouse 230 kV tap line and who pays,named,AB2-128,Rebuild the AB2-100 TAP-Clubhouse 230kV line (2 miles) to increase its line rating to a,"caused; $5M, project pays 100%",
+how much is the Morrisville to Spotsylvania 500 kV line rebuild,named,AC1-162,Wreck and rebuild the Morrisville – Spotsylvania 500 kV line #594 of,"caused; 17-mile rebuild $56.25M, 100% allocated",
+what is the fix for the Adkins-Beatty 345 kV line overload and what does it cost,named,AC1-166,(AEP): Replace a full takeoff structure and upgrade the,"first to cause; $400k, allocated $83,028",
+how much will it cost to reconductor the Washington Courthouse to Texas Eastern Tap 69 kV line,named,AC2-087,Washington Courthouse- Texas Eastern Tap 69kV: DP&L will reconductor the existing,caused; $3.0M reconductor,
+what is the cost of rebuilding the Everetts to Greenville 230 kV line and who drives it,named,AD1-074;AD1-076,Rebuild 20.32 miles of 230 kV Line 218 from Everetts,driver; $39.9M Dominion portion fully allocated,
+what is limiting the South Bethel-Brown 69 kV line and how much to fix it,named,AD1-136,"As identified by Duke Energy, an in-line switch near Brown substation is the limiting element.","caused; replace in-line switch, $200k",
+how much does the solar project pay toward rebuilding the Danville - East Danville 138 kV line,named,AD2-046,circuit summer rating to 337/482 MVA will still|require us to rebuild the line. The network project,contributor; 13.44% = $1.0M of $7.45M,
+how much does the project pay for adding a second 230-115 kV transformer at Carolina substation,named,AD2-169,Add a second 230-115 kV transformer at the Carolina substation,contributor; $1.92M of $6M,
+what is the cost of the Hanover - Elmont 230 kV line rebuild and is the project the driver,named,AE1-206,Project Description: Rebuild 3.19 miles of the Hanover,driver; $4.785M fully allocated,
+what is the project's share of replacing the Elmont 500/230 kV transformer #1,named,AE1-249,Upgrade description : Elmont 500 – 230 kV Tx#1: replace the 500-230 kV,"contributor; 2.03% = $445,707 of $22M",
+how much does the wind farm pay to reconductor the Crete - St John 345 kV line,named,AE1-194,Description: The upgrade will be to reconductor the line. A preliminary estimate for,contributor; 49.81% = $7.42M of $14.9M,
+what upgrade fixes the Edmonton/JB Galloway - Knob Lick 69 kV overload,named,AE2-071,the 266 MCM ACSR conductor in the Edmonton/JB Galloway,"driver; raise max operating temp to 176F, $310k",
+what is the project's cost share of rebuilding the Four Rivers - Hanover 115 kV line,named,AF1-067,Description : Rebuild 5.67 miles of 115 kV Line 73 from Four,33.23% = $2.83M of $8.5M,
+how much does the solar project pay toward the new Homer City 500 kV yard on the Keystone - Conemaugh line,named,AF1-307,Tap the Keystone - Conemaugh 500 kV line and loop,4.55% = $3.89M of $85.6M,
+how much does the project pay to reconductor the Maysville - Sharon Tap 69 kV segment,named,AF2-345,69 kV Line segment (9.4 miles). Upgrade remote,16.82% = $3.99M of $23.7M,
+what is the project's share of the Church to Townsend 138 kV line rebuild,named,AG1-150,will require a rebuild of the 13833 Church to Townsend 138 kV Line along with substation reinforcements,5.20% = $1.35M of $26.8M,
+what does the project pay for rebuilding the Dooms to Grottoes 230 kV line,named,AG1-214,Description: Rebuild 11.17 miles of 230 kV Line 272 from,24.86% = $4.17M of $16.76M,
+does the solar project pay for the wavetrap replacements at Louisa and North Anna 230 kV,named,AG1-519,N6773 is driven by a prior queue. AG1-519 does not,"no; $300k driven by prior queue, $0 allocated",
+what fixes the High Ridge to Howard 230 kV line overload and who pays for it,named,W3-047,"to Howard 32 230 kV line overload, the upgrading of substation|result, V2-030 will be obligated to provide 100% of the upgrade",Howard sub wire upgrade $100k; earlier project pays 100%,
+what is needed to fix the Southwest Lima - West Lima 138 kV overload,named,X3-030,for the Southwest Lima-West Lima 138 kV line. The risers at Southwest Lima will be,"caused; replace risers + 2 sag studies, $118k",
+how much to rebuild the Tasley-Kellam 69kV circuit,named,Y1-008,1. To mitigate the overloads in items #1 and 2 above will requiring rebuilding the Tasley-Kellam 69kV,"caused; $6M, 36 months",
+what share of the Crossland - Masury 138 kV reconductoring does the gas plant pay,named,Y1-070,"allocation to this overload: $315,771. See Table 7 below shows the cost breakdown for","48.67% = $315,771 of $648,800",
+what is the fix for the Murphysville - Plumville 69 kV line overload,named,Y3-031A_EKPC2,winter peak analysis: the limit is a distance relay setting at Plumville. The solution is,"caused; change relay setting, $6,250",
+does the gas plant get cost allocation for the Mountaineer relay upgrade on the Mountaineer - Belmont 765 kV line,named,Z1-079,Z1-079 will receive cost allocation towards this relay upgrade:,"yes; 18.58% = $55,742 of $300k",
+is any upgrade required for the Towanda - East Sayre 115 kV overload,named,Z1-110,"N.WAV115 115 kV line, no upgrades are required. The East Sayre – North Waverly 115kV line",no upgrade; line opened pre-contingency or SPS trip,
+did the gas project at Essex 230kV need any network upgrades,named,X3-004,"transaction is not effectuated, PJM reserves the ability to conduct a restudy to determine if there are any network",none; restudy possible if CIR transaction fails,
+were any network upgrades required for the battery on the Harwood-Berwick 69kV line,named,W1-111,,no upgrades (quote was template text; scored on report only),
+did the Catoctin 34 kV solar project need any system reinforcements,named,AC1-039,"(Upgrades required for mitigating reliability criteria violations, i.e. Network Impacts,",no upgrades,
+were upgrades needed for the wind farm tapping the Raystown-Lewistown 230kV line,named,Y2-087,,no upgrades (quote was template text; scored on report only),
+how much does the project contribute to rebuilding the line bays at Sunbury 230 kV for the transformer 23 overload,named,W3-023,To alleviate the overload on the Sunbury transformer 23 connection into the Sunbury 230 kV bus,contributor; $490k of $1.1M,
+solar-plus-storage project that alone pays to reconductor about five miles of 230 kV line,paraphrase,AE1-249,Upgrade description: Recondutor 5.3 miles of the Locks-Harrowgate 230kV line #205,100% of $4.5M,Solar+Battery
+battery storage project that must cover the whole cost of rebuilding a 138 kV line with new structures and 954 ACSR conductor,paraphrase,AG1-150,To mitigate the overload on Conaway (232136) to Indian River (232121) 138kV line the line shall be rebuilt utilizing new structures,100% of $21.25M,Battery
+solar farm responsible for rebuilding about 8.5 miles of 69 kV conductor for roughly ten million dollars,paraphrase,AC2-087,"8.5 miles of conductor will need to be rebuilt/reconductored, estimated cost $10.2",caused; $10.2M,Solar
+wind farm that triggers a roughly 25-mile 230 kV line rebuild costing around $51 million,paraphrase,W3-023,25 miles long. (Network Upgrade n3058) This reinforcement would cost approximately,caused; ~$51M rebuild,Wind
+large gas plant that forces a 230 kV substation's short circuit rating to be raised from 63 kA to 80 kA,paraphrase,X3-087,In order to upgrade the short circuit rating of the,"replace 3 breakers + 6 switches, $2.19M",Gas
+wind project that has to replace a 138/69 kV transformer with a 150 MVA unit,paraphrase,Y3-031A_EKPC2,solution is to replace this transformer with a 150 MVA nameplate transformer. The,caused; $1.5M,Wind
+10 MW solar project that is the sole driver of a $26 million reconductoring of an old copper 138 kV line,paraphrase,AG1-202,Description: Reconductor 7.6 miles of 4/0 CU from all Dam 6,driver; $26.0M fully allocated,Solar
+solar project that pays about a sixth of the cost of replacing line relays to fix a 69 kV line overload,paraphrase,W3-165,1) overload will require the replacement of line relays at the Woodstown and Clayton,"16.05% = $48,150 of $300k",Solar
+tiny 1.5 MW battery that needed no network upgrades in either the peak or light load studies,paraphrase,AC1-025,"(Upgrades required for mitigating reliability criteria violations, i.e. Network Impacts,",no upgrades,Battery
+4 MW solar project that needed no new or shared network upgrades,paraphrase,AB1-176,,no upgrades (quote was template text; scored on report only),Solar
