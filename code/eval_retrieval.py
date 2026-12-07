@@ -2,8 +2,10 @@
 
 Reads a CSV of labeled queries (data/eval_queries.csv by default). Each row has a
 query, its kind ("paraphrase" or "named"), the queue IDs of the reports that answer
-it, and optionally a short quote ("evidence") from the answer passage; several
-quotes are separated by "|".
+it, optionally a short quote ("evidence") from the answer passage (several quotes
+are separated by "|"), and optionally a fuel type ("fuel", as in projects.type_clean).
+A query with a fuel type searches only projects of that type, as a dashboard user
+would by setting the fuel filter.
 
 Before scoring, every report whose full text contains one of a query's quotes is
 added to its answers, so standard paragraphs that appear in many reports are not
@@ -24,6 +26,7 @@ recall@K is the share of queries with a hit; queries without quotes are left out
 the passage score.
 
 Run:  python code/eval_retrieval.py [--labels FILE] [--k 5] [--min-words 15]
+                                     [--no-fuel-filter]
 """
 
 import argparse
@@ -45,18 +48,25 @@ VECTOR_SQL = """
 SELECT d.queue_id, c.section_heading, c.chunk_text
 FROM chunks AS c
 JOIN documents AS d USING (document_id)
+JOIN projects AS p ON p.q_id = d.queue_id
 WHERE NOT c.is_boilerplate
   AND c.word_count >= %(min_words)s
   AND c.embedding_model = %(model)s
+  AND (%(fuel)s::text IS NULL OR p.type_clean = %(fuel)s)
 ORDER BY c.embedding <=> %(query_vector)s
 LIMIT %(k)s
 """
 
-# The HNSW index hands back only the 40 nearest chunks (hnsw.ef_search), and the
-# WHERE filters above run on those 40. If all 40 are boilerplate or short, the
-# search returns nothing. Iterative scan (pgvector 0.8+) keeps reading the index
-# until it has k rows that pass the filters.
-ITERATIVE_SCAN_SQL = "SET hnsw.iterative_scan = relaxed_order"
+# The HNSW index is approximate: it looks at hnsw.ef_search candidate chunks (40 by
+# default) and the WHERE filters above run on those. Iterative scan (pgvector 0.8+)
+# keeps reading the index until k rows pass the filters, so a search never comes
+# back empty. At the default of 40 the index missed many answers that exact search
+# finds; at 400 its recall is close to exact search, at about 4 ms a query instead
+# of 130 ms (measured on the full corpus).
+HNSW_SETTINGS_SQL = [
+    "SET hnsw.iterative_scan = relaxed_order",
+    "SET hnsw.ef_search = 400",
+]
 
 KEYWORD_SQL = """
 WITH query AS (
@@ -66,9 +76,11 @@ WITH query AS (
 SELECT d.queue_id, c.section_heading, c.chunk_text
 FROM chunks AS c
 JOIN documents AS d USING (document_id)
+JOIN projects AS p ON p.q_id = d.queue_id
 CROSS JOIN query
 WHERE NOT c.is_boilerplate
   AND c.word_count >= %(min_words)s
+  AND (%(fuel)s::text IS NULL OR p.type_clean = %(fuel)s)
   AND c.search_text @@ query.terms
 ORDER BY ts_rank_cd(c.search_text, query.terms) DESC
 LIMIT %(k)s
@@ -104,6 +116,7 @@ def read_labels(path=LABELS_PATH):
                 for quote in (row.get("evidence") or "").split("|")
                 if normalize(quote)
             ]
+            row["fuel"] = (row.get("fuel") or "").strip() or None
             labels.append(row)
     return labels
 
@@ -125,23 +138,27 @@ def add_reports_with_evidence(connection, labels):
     return added
 
 
-def vector_search(connection, query, k, min_words):
-    """Return the top k (queue_id, heading, chunk_text) rows by embedding distance."""
+def vector_search(connection, query, k, min_words, fuel=None):
+    """Return the top k (queue_id, heading, chunk_text) rows by embedding distance,
+    only from projects of that fuel type if fuel is given."""
     parameters = {
         "query_vector": np.array(embed_query(query)),
         "model": EMBEDDING_MODEL,
         "min_words": min_words,
+        "fuel": fuel,
         "k": k,
     }
     with connection.cursor() as cursor:
-        cursor.execute(ITERATIVE_SCAN_SQL)
+        for setting in HNSW_SETTINGS_SQL:
+            cursor.execute(setting)
         cursor.execute(VECTOR_SQL, parameters)
         return cursor.fetchall()
 
 
-def keyword_search(connection, query, k, min_words):
-    """Return the top k (queue_id, heading, chunk_text) rows by full-text rank."""
-    parameters = {"query": query, "min_words": min_words, "k": k}
+def keyword_search(connection, query, k, min_words, fuel=None):
+    """Return the top k (queue_id, heading, chunk_text) rows by full-text rank,
+    only from projects of that fuel type if fuel is given."""
+    parameters = {"query": query, "min_words": min_words, "fuel": fuel, "k": k}
     with connection.cursor() as cursor:
         cursor.execute(KEYWORD_SQL, parameters)
         return cursor.fetchall()
@@ -191,6 +208,11 @@ def main():
     parser.add_argument("--labels", type=Path, default=LABELS_PATH)
     parser.add_argument("--k", type=int, default=DEFAULT_K)
     parser.add_argument("--min-words", type=int, default=MIN_SEARCH_WORDS)
+    parser.add_argument(
+        "--no-fuel-filter",
+        action="store_true",
+        help="ignore the labels' fuel column and search every project",
+    )
     args = parser.parse_args()
 
     labels = read_labels(args.labels)
@@ -199,9 +221,14 @@ def main():
         added = add_reports_with_evidence(connection, labels)
         for label in labels:
             query = label["query"]
+            fuel = None if args.no_fuel_filter else label["fuel"]
             searches = {
-                "vector": vector_search(connection, query, args.k, args.min_words),
-                "keyword": keyword_search(connection, query, args.k, args.min_words),
+                "vector": vector_search(
+                    connection, query, args.k, args.min_words, fuel
+                ),
+                "keyword": keyword_search(
+                    connection, query, args.k, args.min_words, fuel
+                ),
             }
             row = {"label": label}
             for method, results in searches.items():
