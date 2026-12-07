@@ -182,3 +182,41 @@ def get_report_details(conn, document_id):
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, parameters)
         return cursor.fetchone()
+
+
+def get_filter_options(conn):
+    """Retrieve available project filters for the dashboard."""
+
+    queries = {
+        "fuel_types": """
+            SELECT DISTINCT type_clean
+            FROM projects
+            WHERE type_clean IS NOT NULL
+            ORDER BY type_clean;
+        """,
+
+        "statuses": """
+            SELECT DISTINCT q_status
+            FROM projects
+            WHERE q_status IS NOT NULL
+            ORDER BY q_status;
+        """,
+
+        "queue_ids": """
+            SELECT DISTINCT q_id
+            FROM projects
+            ORDER BY q_id;
+        """
+    }
+
+    options = {}
+
+    with conn.cursor() as cursor:
+        for filter_name, query in queries.items():
+            cursor.execute(query)
+
+            options[filter_name] = [
+                row[0] for row in cursor.fetchall()
+            ]
+
+    return options
