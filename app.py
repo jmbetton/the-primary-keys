@@ -9,7 +9,8 @@ sys.path.insert(
 )
 
 from db import get_connection
-from search_queries import exact_project_lookup
+from search_queries import exact_project_lookup, semantic_search
+from embed_chunks import embed_query
 
 st.set_page_config(
     page_title="PJM Report Explorer",
@@ -20,13 +21,37 @@ st.title("PJM Interconnection Report Explorer")
 
 st.sidebar.header("Project Filters")
 
+# Cache query embeddings.
+@st.cache_data(show_spinner=False)
+def cached_query_embedding(query):
+    return embed_query(query)
+
+
 # Semantic search interface.
 st.subheader("Semantic Report Search")
 
 query = st.text_input("Search reports")
 
 if st.button("Search Reports"):
-    st.info("Semantic search integration coming soon.")
+    if not query.strip():
+        st.warning("Please enter a search query.")
+    else:
+        try:
+            with st.spinner("Searching reports..."):
+                query_embedding = cached_query_embedding(
+                    query.strip()
+                )
+
+                with get_connection() as conn:
+                    results = semantic_search(
+                        conn, query_embedding
+                    )
+
+                st.session_state["search_results"] = results
+
+        except Exception as error:
+            st.session_state.pop("search_results", None)
+            st.error(f"Semantic search failed: {error}")
 
 # Exact project lookup interface.
 st.subheader("Exact Project Lookup")
@@ -77,6 +102,15 @@ if results:
             st.write("Fuel Type:", result["type_clean"])
             st.write("Status:", result["q_status"])
             st.write("Capacity (MW):", result["mw_1"])
+
+            if "similarity" in result:
+                st.write(
+                    f"Cosine similarity: {result['similarity']:.3f}"
+                )
+
+            if result.get("chunk_text"):
+                st.markdown("**Best Matching Passage**")
+                st.write(result["chunk_text"])
 
             if result["source_url"]:
                 st.link_button(
