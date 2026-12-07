@@ -256,3 +256,92 @@ def get_filter_options(conn):
             ]
 
     return options
+
+
+def get_reinforcement_findings(
+    conn, fuel_types=None, statuses=None, queue_ids=None
+):
+    """Retrieve network reinforcement findings by project."""
+
+    from upgrade_queries import reinforcement_status
+
+    query = """
+        SELECT
+            d.queue_id,
+            d.full_text,
+            p.project_name,
+            p.type_clean,
+            p.q_status
+
+        FROM documents AS d
+
+        JOIN projects AS p
+            ON d.queue_id = p.q_id
+
+        WHERE d.status = 'processed'
+          AND d.full_text IS NOT NULL
+          AND (
+              %(fuel_types)s::text[] IS NULL
+              OR p.type_clean = ANY(%(fuel_types)s::text[])
+          )
+          AND (
+              %(statuses)s::text[] IS NULL
+              OR p.q_status = ANY(%(statuses)s::text[])
+          )
+          AND (
+              %(queue_ids)s::text[] IS NULL
+              OR p.q_id = ANY(%(queue_ids)s::text[])
+          )
+
+        ORDER BY d.queue_id;
+    """
+
+    parameters = {
+        "fuel_types": fuel_types or None,
+        "statuses": statuses or None,
+        "queue_ids": queue_ids or None
+    }
+
+    projects = {}
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+
+        for row in cursor:
+            findings = reinforcement_status(
+                row["queue_id"],
+                row["full_text"]
+            )
+
+            queue_id = row["queue_id"]
+
+            if queue_id not in projects:
+                projects[queue_id] = {
+                    "queue_id": queue_id,
+                    "project_name": row["project_name"],
+                    "fuel_type": row["type_clean"],
+                    "status": row["q_status"],
+                    "caused": [],
+                    "share": []
+                }
+
+            projects[queue_id]["caused"].append(
+                findings["caused"]
+            )
+
+            projects[queue_id]["share"].append(
+                findings["share"]
+            )
+
+    for project in projects.values():
+        for key in ("caused", "share"):
+            values = project[key]
+
+            if True in values:
+                project[key] = True
+            elif not values or None in values:
+                project[key] = None
+            else:
+                project[key] = False
+
+    return list(projects.values())
