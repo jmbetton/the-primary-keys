@@ -1,3 +1,4 @@
+import html
 import sys
 from pathlib import Path
 
@@ -67,9 +68,38 @@ def show_report(result):
     st.divider()
     st.subheader("Full Report")
 
-    st.text(
-        report["full_text"] or "Report text unavailable."
-    )
+    full_text = report["full_text"] or "Report text unavailable."
+
+    char_start = result.get("char_start")
+    char_end = result.get("char_end")
+
+    if (
+        char_start is not None
+        and char_end is not None
+        and 0 <= char_start < char_end <= len(full_text)
+    ):
+        before = html.escape(full_text[:char_start])
+        matched = html.escape(full_text[char_start:char_end])
+        after = html.escape(full_text[char_end:])
+
+        highlighted_text = (
+            before
+            + '<mark style="background-color: #fff176; color: black;">'
+            + matched
+            + "</mark>"
+            + after
+        )
+
+        st.markdown(
+            '<div style="white-space: pre-wrap; '
+            'overflow-wrap: anywhere;">'
+            + highlighted_text
+            + "</div>",
+            unsafe_allow_html=True
+        )
+
+    else:
+        st.text(full_text)
 
 
 # Semantic search interface.
