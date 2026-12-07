@@ -411,3 +411,130 @@ if findings:
 
 elif "reinforcement_findings" in st.session_state:
     st.info("No projects matched the selected filters.")
+
+
+# Network upgrade category search.
+from upgrade_queries import UPGRADE_CATEGORIES
+from search_queries import search_upgrade_category
+
+
+CATEGORY_LABELS = {
+    "line_rebuild": "Transmission Line Rebuild",
+    "transformer_substation": "Transformer / Substation",
+    "breaker": "Circuit Breakers",
+    "terminal_equipment": "Terminal Equipment"
+}
+
+
+st.divider()
+st.header("Network Upgrade Category Search")
+
+st.caption(
+    "Explore relevant passages from network "
+    "reinforcement sections by upgrade category."
+)
+
+selected_category = st.selectbox(
+    "Select Upgrade Category",
+    options=list(UPGRADE_CATEGORIES.keys()),
+    format_func=lambda category: CATEGORY_LABELS[category]
+)
+
+category_limit = st.slider(
+    "Maximum Matching Projects",
+    min_value=5,
+    max_value=50,
+    value=20,
+    step=5
+)
+
+if st.button("Search Upgrade Category"):
+    try:
+        with st.spinner("Searching reinforcement sections..."):
+
+            category_embedding = cached_query_embedding(
+                UPGRADE_CATEGORIES[selected_category]
+            )
+
+            with get_connection() as conn:
+                category_results = search_upgrade_category(
+                    conn,
+                    category_embedding,
+                    limit=category_limit,
+                    **active_filters
+                )
+
+            st.session_state["category_results"] = category_results
+            st.session_state["searched_category"] = selected_category
+
+    except Exception as error:
+        st.session_state.pop("category_results", None)
+        st.error(f"Upgrade category search failed: {error}")
+
+
+category_results = st.session_state.get(
+    "category_results", []
+)
+
+if category_results:
+
+    searched_category = st.session_state["searched_category"]
+
+    st.subheader(CATEGORY_LABELS[searched_category])
+
+    st.metric(
+        "Retrieved Projects",
+        len(category_results)
+    )
+
+    import pandas as pd
+
+    category_chart = pd.DataFrame([
+        {
+            "Queue ID": result["queue_id"],
+            "Cosine Similarity": float(result["similarity"])
+        }
+        for result in category_results
+    ])
+
+    st.bar_chart(
+        category_chart.set_index("Queue ID")
+    )
+
+    st.caption(
+        "Similarity scores measure retrieval relevance, "
+        "not confirmed upgrade requirements."
+    )
+
+    for result in category_results:
+
+        with st.container(border=True):
+
+            if st.button(
+                f"{result['queue_id']} — "
+                f"{result['project_name'] or 'Unnamed project'}",
+                type="tertiary",
+                key=f"category_report_{result['document_id']}"
+            ):
+                show_report(result)
+
+            st.write("Substation:", result["poi_name"])
+            st.write("Fuel Type:", result["type_clean"])
+            st.write("Status:", result["q_status"])
+
+            st.write(
+                f"Cosine similarity: "
+                f"{result['similarity']:.3f}"
+            )
+
+            st.markdown("**Matching Reinforcement Passage**")
+            st.write(result["chunk_text"])
+
+            if result["source_url"]:
+                st.link_button(
+                    "Original PJM Report",
+                    result["source_url"]
+                )
+
+elif "category_results" in st.session_state:
+    st.info("No matching reinforcement passages found.")
