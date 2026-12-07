@@ -70,3 +70,75 @@ def exact_project_lookup(conn, search_term, limit=50):
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, parameters)
         return cursor.fetchall()
+
+
+def semantic_search(conn, query_embedding, limit=20):
+    """Find the most relevant report passage per project."""
+
+    if limit <= 0:
+        return []
+
+    if len(query_embedding) != 768:
+        raise ValueError("Expected a 768-dimensional embedding")
+
+    query = """
+        WITH best_matches AS (
+            SELECT DISTINCT ON (d.queue_id)
+                d.queue_id,
+                d.document_id,
+                d.file_name,
+                d.source_url,
+                p.project_name,
+                p.poi_name,
+                p.type_clean,
+                p.q_status,
+                p.state,
+                p.county,
+                p.mw_1,
+                c.chunk_id,
+                c.chunk_text,
+                c.section_heading,
+                c.page_start,
+                c.page_end,
+                c.char_start,
+                c.char_end,
+                c.embedding <=> %(embedding)s::vector AS distance
+
+            FROM chunks AS c
+
+            JOIN documents AS d
+                ON c.document_id = d.document_id
+
+            JOIN projects AS p
+                ON d.queue_id = p.q_id
+
+            WHERE c.is_boilerplate = FALSE
+              AND c.word_count >= 15
+              AND c.embedding IS NOT NULL
+              AND d.status = 'processed'
+
+            ORDER BY
+                d.queue_id,
+                distance ASC,
+                c.chunk_id
+        )
+
+        SELECT
+            best_matches.*,
+            1 - distance AS similarity
+
+        FROM best_matches
+
+        ORDER BY distance ASC, queue_id
+
+        LIMIT %(limit)s;
+    """
+
+    parameters = {
+        "embedding": str(list(query_embedding)),
+        "limit": limit
+    }
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+        return cursor.fetchall()
