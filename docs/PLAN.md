@@ -171,9 +171,10 @@ PJM site ──JOB 1 fetch (weekly)──▶ storage (bucket) ──JOB 2 proces
       - split on section headings first (numbered headings like `12.6 System
         Reinforcements` and the known SIS section titles), so a chunk never spans two
         sections
-      - within a section, pack whole sentences into windows of ~380 words (~500 tokens);
-        each window starts ~60 words (~75 tokens) before the previous one ended, so a
-        passage cut at a boundary appears whole in one of them
+      - within a section, pack whole sentences into windows of ~200 words (~270 tokens);
+        each window starts ~32 words (~40 tokens) before the previous one ended, so a
+        passage cut at a boundary appears whole in one of them. (200 was picked with
+        the retrieval check on the full corpus; it beat 380 and 600 words.)
       - record the heading, page span and character offsets of each chunk; the text sent
         to the embedder is `heading + chunk_text`
    3. **Embed** (`embed_chunks.py`). Vertex AI `gemini-embedding-001` through the
