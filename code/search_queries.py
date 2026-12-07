@@ -13,7 +13,10 @@ def escape_search_term(term):
     )
 
 
-def exact_project_lookup(conn, search_term, limit=50):
+def exact_project_lookup(
+    conn, search_term, limit=50,
+    fuel_types=None, statuses=None, queue_ids=None
+):
     """Search by queue ID, substation, or project name."""
 
     search_term = search_term.strip()
@@ -48,6 +51,18 @@ def exact_project_lookup(conn, search_term, limit=50):
             OR p.project_name ILIKE %(pattern)s
         )
         AND d.status = 'processed'
+              AND (
+                  %(fuel_types)s::text[] IS NULL
+                  OR p.type_clean = ANY(%(fuel_types)s::text[])
+              )
+              AND (
+                  %(statuses)s::text[] IS NULL
+                  OR p.q_status = ANY(%(statuses)s::text[])
+              )
+              AND (
+                  %(queue_ids)s::text[] IS NULL
+                  OR p.q_id = ANY(%(queue_ids)s::text[])
+              )
 
         ORDER BY
             CASE
@@ -64,7 +79,10 @@ def exact_project_lookup(conn, search_term, limit=50):
     parameters = {
         "pattern": pattern,
         "search_term": search_term,
-        "limit": limit
+        "limit": limit,
+        "fuel_types": fuel_types or None,
+        "statuses": statuses or None,
+        "queue_ids": queue_ids or None
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -72,7 +90,10 @@ def exact_project_lookup(conn, search_term, limit=50):
         return cursor.fetchall()
 
 
-def semantic_search(conn, query_embedding, limit=20):
+def semantic_search(
+    conn, query_embedding, limit=20,
+    fuel_types=None, statuses=None, queue_ids=None
+):
     """Find the most relevant report passage per project."""
 
     if limit <= 0:
@@ -116,6 +137,18 @@ def semantic_search(conn, query_embedding, limit=20):
               AND c.word_count >= 15
               AND c.embedding IS NOT NULL
               AND d.status = 'processed'
+              AND (
+                  %(fuel_types)s::text[] IS NULL
+                  OR p.type_clean = ANY(%(fuel_types)s::text[])
+              )
+              AND (
+                  %(statuses)s::text[] IS NULL
+                  OR p.q_status = ANY(%(statuses)s::text[])
+              )
+              AND (
+                  %(queue_ids)s::text[] IS NULL
+                  OR p.q_id = ANY(%(queue_ids)s::text[])
+              )
 
             ORDER BY
                 d.queue_id,
@@ -136,7 +169,10 @@ def semantic_search(conn, query_embedding, limit=20):
 
     parameters = {
         "embedding": str(list(query_embedding)),
-        "limit": limit
+        "limit": limit,
+        "fuel_types": fuel_types or None,
+        "statuses": statuses or None,
+        "queue_ids": queue_ids or None
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:

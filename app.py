@@ -10,7 +10,12 @@ sys.path.insert(
 )
 
 from db import get_connection
-from search_queries import exact_project_lookup, semantic_search, get_report_details
+from search_queries import (
+    exact_project_lookup,
+    semantic_search,
+    get_report_details,
+    get_filter_options
+)
 from embed_chunks import embed_query
 from similar_reports import get_similar_reports
 
@@ -22,6 +27,65 @@ st.set_page_config(
 st.title("PJM Interconnection Report Explorer")
 
 st.sidebar.header("Project Filters")
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def load_filter_options():
+    with get_connection() as conn:
+        return get_filter_options(conn)
+
+
+try:
+    filter_options = load_filter_options()
+
+except Exception:
+    filter_options = {
+        "fuel_types": [],
+        "statuses": [],
+        "queue_ids": []
+    }
+    st.sidebar.warning("Database filter options unavailable.")
+
+
+def reset_filters():
+    st.session_state["fuel_filter"] = []
+    st.session_state["status_filter"] = []
+    st.session_state["queue_filter"] = []
+    st.session_state.pop("search_results", None)
+
+
+st.sidebar.button(
+    "Reset Filters",
+    on_click=reset_filters
+)
+
+selected_fuels = st.sidebar.multiselect(
+    "Fuel Type",
+    filter_options["fuel_types"],
+    key="fuel_filter"
+)
+
+selected_statuses = st.sidebar.multiselect(
+    "Project Status",
+    filter_options["statuses"],
+    key="status_filter"
+)
+
+selected_queues = st.sidebar.multiselect(
+    "Queue ID",
+    filter_options["queue_ids"],
+    key="queue_filter"
+)
+
+active_filters = {
+    "fuel_types": selected_fuels,
+    "statuses": selected_statuses,
+    "queue_ids": selected_queues
+}
+
+st.sidebar.caption(
+    "Filters apply when you run a search."
+)
 
 # Cache query embeddings.
 @st.cache_data(show_spinner=False)
@@ -180,7 +244,7 @@ if st.button("Search Reports"):
 
                 with get_connection() as conn:
                     results = semantic_search(
-                        conn, query_embedding
+                        conn, query_embedding, **active_filters
                     )
 
                 st.session_state["search_results"] = results
@@ -207,7 +271,7 @@ if st.button("Find Project"):
 
                 with get_connection() as conn:
                     results = exact_project_lookup(
-                        conn, lookup
+                        conn, lookup, **active_filters
                     )
 
                 st.session_state["search_results"] = results
