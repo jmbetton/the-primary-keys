@@ -12,6 +12,7 @@ sys.path.insert(
 from db import get_connection
 from search_queries import exact_project_lookup, semantic_search, get_report_details
 from embed_chunks import embed_query
+from similar_reports import get_similar_reports
 
 st.set_page_config(
     page_title="PJM Report Explorer",
@@ -100,6 +101,66 @@ def show_report(result):
 
     else:
         st.text(full_text)
+
+    st.divider()
+    st.subheader("Similar Reports")
+
+    try:
+        with st.spinner("Finding similar reports..."):
+            with get_connection() as conn:
+                similar_reports = get_similar_reports(
+                    conn,
+                    report["document_id"],
+                    limit=5,
+                    neighbors=20
+                )
+
+                if not similar_reports:
+                    st.info("No similar reports found.")
+
+                for index, similar in enumerate(
+                    similar_reports, start=1
+                ):
+                    details = get_report_details(
+                        conn, similar["document_id"]
+                    )
+
+                    if not details:
+                        continue
+
+                    with st.container(border=True):
+                        st.markdown(
+                            f"**{index}. {details['queue_id']} — "
+                            f"{details['project_name'] or 'Unnamed project'}**"
+                        )
+
+                        st.write(
+                            "Substation:", details["poi_name"]
+                        )
+
+                        st.write(
+                            f"Similarity score: "
+                            f"{similar['similarity_score']:.3f}"
+                        )
+
+                        st.write(
+                            f"Matching coverage: "
+                            f"{similar['coverage']:.1%}"
+                        )
+
+                        st.write(
+                            "Matched chunks:",
+                            similar["matched_chunks"]
+                        )
+
+                        if details["source_url"]:
+                            st.link_button(
+                                "Open PJM Report",
+                                details["source_url"]
+                            )
+
+    except Exception as error:
+        st.error(f"Unable to retrieve similar reports: {error}")
 
 
 # Semantic search interface.
