@@ -229,6 +229,149 @@ def score_all_categories(conn):
     return scores
 
 
+
+def tag_projects(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
+    """Tag project-category matches below the distance threshold."""
+
+    if not 0 <= threshold <= 2:
+        raise ValueError("Threshold must be between 0 and 2.")
+
+    tagged = scores.copy()
+
+    tagged["threshold"] = threshold
+
+    tagged["tagged"] = (
+        tagged["distance"]
+        .lt(threshold)
+        .where(tagged["distance"].notna())
+        .astype("boolean")
+    )
+
+    return tagged
+
+
+def classify_outcomes(scores):
+    """Standardize project outcome labels."""
+
+    results = scores.copy()
+
+    status = (
+        results["q_status"]
+        .astype("string")
+        .str.strip()
+        .str.lower()
+    )
+
+    status_mapping = {
+        "withdrawn": "Withdrawn",
+        "operational": "Operational",
+        "in service": "Operational",
+        "active": "Active",
+        "suspended": "Suspended",
+    }
+
+    results["outcome"] = (
+        status.map(status_mapping).fillna("Other / Unknown")
+    )
+
+    return results
+
+
+def summarize_outcomes(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
+    """Calculate category prevalence by project outcome."""
+
+    tagged = classify_outcomes(
+        tag_projects(scores, threshold)
+    )
+
+    summary = (
+        tagged.groupby(
+            ["category", "outcome"],
+            observed=True
+        )
+        .agg(
+            total_projects=("queue_id", "nunique"),
+            scored_projects=("distance", "count"),
+            tagged_projects=("tagged", "sum"),
+        )
+        .reset_index()
+    )
+
+    summary["unscored_projects"] = (
+        summary["total_projects"]
+        - summary["scored_projects"]
+    )
+
+    summary["tagged_rate"] = (
+        summary["tagged_projects"]
+        / summary["scored_projects"].replace(0, np.nan)
+    )
+
+    summary["tagged_pct"] = (
+        summary["tagged_rate"] * 100
+    )
+
+    summary["threshold"] = threshold
+
+    return summary
+
+
+def compare_outcomes(summary):
+    """Compare withdrawn and operational category prevalence."""
+
+    comparison = summary[
+        summary["outcome"].isin(
+            ["Withdrawn", "Operational"]
+        )
+    ].copy()
+
+    rates = comparison.pivot(
+        index=["category", "threshold"],
+        columns="outcome",
+        values="tagged_pct"
+    ).reset_index()
+
+    rates = rates.reindex(
+        columns=[
+            "category",
+            "threshold",
+            "Withdrawn",
+            "Operational"
+        ]
+    )
+
+    rates = rates.rename(columns={
+        "Withdrawn": "withdrawn_pct",
+        "Operational": "operational_pct",
+    })
+
+    rates["difference_pp"] = (
+        rates["withdrawn_pct"]
+        - rates["operational_pct"]
+    )
+
+    return rates
+
+
+def sensitivity_analysis(scores, selected_threshold=None):
+    """Compare outcome prevalence across distance thresholds."""
+
+    thresholds = set(DISTANCE_THRESHOLDS)
+
+    if selected_threshold is not None:
+        thresholds.add(selected_threshold)
+
+    summaries = [
+        summarize_outcomes(scores, threshold)
+        for threshold in sorted(thresholds)
+    ]
+
+    return pd.concat(
+        summaries,
+        ignore_index=True
+    )
+
+
 def main():
     """Run the reproducible analysis pipeline."""
 
