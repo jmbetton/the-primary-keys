@@ -1,5 +1,6 @@
 from collections import defaultdict
 from search_queries import configure_vector_search
+from embed_chunks import EMBEDDING_MODEL
 
 
 def rank_similar_reports(matches, total_source_chunks, limit=5):
@@ -78,7 +79,8 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
         WHERE document_id = %(document_id)s
           AND is_boilerplate = FALSE
           AND word_count >= 15
-          AND embedding IS NOT NULL;
+          AND embedding IS NOT NULL
+          AND embedding_model = %(model)s;
     """
 
     similarity_query = """
@@ -89,6 +91,7 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
               AND is_boilerplate = FALSE
           AND word_count >= 15
               AND embedding IS NOT NULL
+          AND embedding_model = %(model)s
         )
         SELECT
             source.chunk_id AS source_chunk_id,
@@ -104,6 +107,7 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
               AND candidate.is_boilerplate = FALSE
               AND candidate.word_count >= 15
               AND candidate.embedding IS NOT NULL
+              AND candidate.embedding_model = %(model)s
             ORDER BY candidate.embedding <=> source.embedding
             LIMIT %(neighbors)s
         ) AS neighbor;
@@ -111,7 +115,8 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
 
     parameters = {
         "document_id": document_id,
-        "neighbors": neighbors
+        "neighbors": neighbors,
+        "model": EMBEDDING_MODEL
     }
 
     with conn.cursor() as cursor:

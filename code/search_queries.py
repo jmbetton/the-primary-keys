@@ -1,6 +1,7 @@
 """Database search functions for the Streamlit dashboard."""
 
 from psycopg.rows import dict_row
+from embed_chunks import EMBEDDING_MODEL
 
 
 HNSW_SETTINGS_SQL = (
@@ -149,6 +150,7 @@ def semantic_search(
             WHERE c.is_boilerplate = FALSE
               AND c.word_count >= 15
               AND c.embedding IS NOT NULL
+              AND c.embedding_model = %(model)s
               AND d.status = 'processed'
               AND (
                   %(fuel_types)s::text[] IS NULL
@@ -182,6 +184,7 @@ def semantic_search(
 
     parameters = {
         "embedding": str(list(query_embedding)),
+        "model": EMBEDDING_MODEL,
         "limit": limit,
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
@@ -417,6 +420,7 @@ def search_upgrade_category(
 
             WHERE c.is_boilerplate = FALSE
               AND c.embedding IS NOT NULL
+              AND c.embedding_model = %(model)s
               AND c.word_count >= %(min_words)s
               AND d.status = 'processed'
               AND c.section_heading ILIKE %(heading)s
@@ -456,6 +460,7 @@ def search_upgrade_category(
             for i, vector in enumerate(query_embeddings)
         },
         "min_words": MIN_SEARCH_WORDS,
+        "model": EMBEDDING_MODEL,
         "heading": REINFORCEMENT_HEADING_PATTERN,
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
