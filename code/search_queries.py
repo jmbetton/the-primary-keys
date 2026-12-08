@@ -831,3 +831,69 @@ def get_corpus_denominators(
         result = cursor.fetchone()
 
     return dict(result)
+
+
+def calculate_cutoff_sensitivity(
+    scored_results,
+    cutoffs=(0.70, 0.75, 0.80, 0.85, 0.90)
+):
+    """Summarize category matches across similarity thresholds."""
+
+    cutoffs = sorted(set(float(cutoff) for cutoff in cutoffs))
+
+    if any(not -1.0 <= cutoff <= 1.0 for cutoff in cutoffs):
+        raise ValueError(
+            "Cosine similarity cutoffs must be between -1 and 1."
+        )
+
+    total_scored = len(scored_results)
+
+    sensitivity_results = []
+
+    for cutoff in cutoffs:
+
+        matches = [
+            result
+            for result in scored_results
+            if float(result["similarity"]) >= cutoff
+        ]
+
+        matching_count = len(matches)
+
+        flagged_count = sum(
+            bool(result.get("review_flags"))
+            for result in matches
+        )
+
+        unflagged_count = matching_count - flagged_count
+
+        below_cutoff = total_scored - matching_count
+
+        matching_rate = (
+            matching_count / total_scored * 100
+            if total_scored else None
+        )
+
+        unflagged_matching_rate = (
+            unflagged_count / total_scored * 100
+            if total_scored else None
+        )
+
+        flagged_rate = (
+            flagged_count / matching_count * 100
+            if matching_count else None
+        )
+
+        sensitivity_results.append({
+            "cutoff": cutoff,
+            "total_scored": total_scored,
+            "matching_count": matching_count,
+            "below_cutoff": below_cutoff,
+            "flagged_count": flagged_count,
+            "unflagged_count": unflagged_count,
+            "matching_rate": matching_rate,
+            "unflagged_matching_rate": unflagged_matching_rate,
+            "flagged_rate": flagged_rate
+        })
+
+    return sensitivity_results
