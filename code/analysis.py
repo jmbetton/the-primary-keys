@@ -372,6 +372,218 @@ def sensitivity_analysis(scores, selected_threshold=None):
     )
 
 
+
+def prepare_subgroups(scores):
+    """Create fuel, project size, and queue cohort groups."""
+
+    results = scores.copy()
+
+    results["fuel_type"] = (
+        results["type_clean"]
+        .astype("string")
+        .str.strip()
+        .replace("", pd.NA)
+        .fillna("Unknown")
+    )
+
+    mw = pd.to_numeric(
+        results["mw_1"],
+        errors="coerce"
+    )
+
+    results["size_band"] = pd.cut(
+        mw.where(mw >= 0),
+        bins=[0, 50, 100, 250, 500, np.inf],
+        labels=[
+            "0-50 MW",
+            "50-100 MW",
+            "100-250 MW",
+            "250-500 MW",
+            "500+ MW",
+        ],
+        include_lowest=True
+    ).astype("string").fillna("Unknown")
+
+    year = pd.to_numeric(
+        results["q_year"],
+        errors="coerce"
+    )
+
+    results["queue_cohort"] = pd.cut(
+        year,
+        bins=[-np.inf, 2009, 2014, 2019, 2024, np.inf],
+        labels=[
+            "Before 2010",
+            "2010-2014",
+            "2015-2019",
+            "2020-2024",
+            "2025 onward",
+        ]
+    ).astype("string").fillna("Unknown")
+
+    return results
+
+
+def summarize_subgroups(
+    scores,
+    threshold=DEFAULT_DISTANCE_THRESHOLD
+):
+    """Calculate upgrade prevalence within project subgroups."""
+
+    prepared = prepare_subgroups(scores)
+    summaries = []
+
+    subgroup_columns = [
+        "fuel_type",
+        "size_band",
+        "queue_cohort",
+    ]
+
+    for column in subgroup_columns:
+
+        for group, subset in prepared.groupby(
+            column,
+            observed=True
+        ):
+
+            summary = summarize_outcomes(
+                subset,
+                threshold
+            )
+
+            summary["subgroup_type"] = column
+            summary["subgroup"] = group
+
+            summaries.append(summary)
+
+    return pd.concat(
+        summaries,
+        ignore_index=True
+    )
+
+
+def compare_subgroups(summary):
+    """Compare withdrawn and operational projects within groups."""
+
+    comparisons = []
+
+    for (group_type, group), subset in summary.groupby(
+        ["subgroup_type", "subgroup"],
+        observed=True
+    ):
+
+        comparison = compare_outcomes(subset)
+
+        comparison["subgroup_type"] = group_type
+        comparison["subgroup"] = group
+
+        comparisons.append(comparison)
+
+    return pd.concat(
+        comparisons,
+        ignore_index=True
+    )
+
+
+def run_logistic_regression(
+    scores,
+    threshold=DEFAULT_DISTANCE_THRESHOLD
+):
+    """Estimate withdrawal associations for each upgrade category."""
+
+    import statsmodels.formula.api as smf
+
+    results = prepare_subgroups(scores)
+
+    results = classify_outcomes(
+        tag_projects(results, threshold)
+    )
+
+    results = results[
+        results["outcome"].isin(
+            ["Withdrawn", "Operational"]
+        )
+    ].copy()
+
+    results["withdrawn"] = (
+        results["outcome"] == "Withdrawn"
+    ).astype(int)
+
+    estimates = []
+
+    for category, subset in results.groupby(
+        "category",
+        observed=True
+    ):
+
+        subset = subset.dropna(
+            subset=["tagged", "mw_1", "q_year"]
+        ).copy()
+
+        subset["mw"] = pd.to_numeric(
+            subset["mw_1"],
+            errors="coerce"
+        )
+
+        subset["year"] = pd.to_numeric(
+            subset["q_year"],
+            errors="coerce"
+        )
+
+        subset = subset.dropna(
+            subset=["mw", "year"]
+        )
+
+        subset = subset[
+            (subset["mw"] >= 0)
+            & (subset["fuel_type"] != "Unknown")
+        ].copy()
+
+        subset["tagged"] = subset["tagged"].astype(int)
+
+        subset["log_mw"] = np.log1p(subset["mw"])
+
+        if (
+            subset["withdrawn"].nunique() < 2
+            or subset["tagged"].nunique() < 2
+        ):
+            print(f"Skipping {category}: insufficient variation.")
+            continue
+
+        try:
+            model = smf.logit(
+                formula=(
+                    "withdrawn ~ tagged + log_mw "
+                    "+ C(fuel_type) + year"
+                ),
+                data=subset
+            ).fit(disp=False, maxiter=200)
+
+            if not model.mle_retvals.get("converged", False):
+                print(f"Skipping {category}: model did not converge.")
+                continue
+
+            confidence = model.conf_int().loc["tagged"]
+
+            estimates.append({
+                "category": category,
+                "threshold": threshold,
+                "observations": int(model.nobs),
+                "coefficient": model.params["tagged"],
+                "standard_error": model.bse["tagged"],
+                "odds_ratio": np.exp(model.params["tagged"]),
+                "p_value": model.pvalues["tagged"],
+                "ci_lower": np.exp(confidence.iloc[0]),
+                "ci_upper": np.exp(confidence.iloc[1]),
+                "pseudo_r_squared": model.prsquared,
+            })
+
+        except Exception as error:
+            print(f"Regression failed for {category}: {error}")
+
+    return pd.DataFrame(estimates)
+
+
 def main():
     """Run the reproducible analysis pipeline."""
 
