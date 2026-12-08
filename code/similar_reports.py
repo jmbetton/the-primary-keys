@@ -1,4 +1,5 @@
 from collections import defaultdict
+from search_queries import configure_vector_search
 
 
 def rank_similar_reports(matches, total_source_chunks, limit=5):
@@ -120,6 +121,7 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
         if total_source_chunks == 0:
             return []
 
+        configure_vector_search(cursor)
         cursor.execute(similarity_query, parameters)
         rows = cursor.fetchall()
 

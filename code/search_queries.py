@@ -3,6 +3,19 @@
 from psycopg.rows import dict_row
 
 
+HNSW_SETTINGS_SQL = (
+    "SET LOCAL hnsw.iterative_scan = relaxed_order",
+    "SET LOCAL hnsw.ef_search = 400",
+)
+
+
+def configure_vector_search(cursor):
+    """Apply the team's HNSW retrieval settings."""
+    for setting in HNSW_SETTINGS_SQL:
+        cursor.execute(setting)
+
+
+
 def escape_search_term(term):
     """Escape special characters used by PostgreSQL LIKE."""
 
@@ -176,6 +189,7 @@ def semantic_search(
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
+        configure_vector_search(cursor)
         cursor.execute(query, parameters)
         return cursor.fetchall()
 
@@ -450,5 +464,6 @@ def search_upgrade_category(
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
+        configure_vector_search(cursor)
         cursor.execute(query, parameters)
         return cursor.fetchall()
