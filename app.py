@@ -454,6 +454,20 @@ category_limit = st.slider(
     step=5
 )
 
+minimum_similarity = st.slider(
+    "Minimum Cosine Similarity",
+    min_value=0.0,
+    max_value=1.0,
+    value=0.0,
+    step=0.01,
+    format="%.2f"
+)
+
+st.caption(
+    "The similarity cutoff filters retrieved results "
+    "without running another database search."
+)
+
 if st.button("Search Upgrade Category"):
     try:
         with st.spinner("Searching reinforcement sections..."):
@@ -478,9 +492,39 @@ if st.button("Search Upgrade Category"):
         st.error(f"Upgrade category search failed: {error}")
 
 
-category_results = st.session_state.get(
+raw_category_results = st.session_state.get(
     "category_results", []
 )
+
+category_results = [
+    result
+    for result in raw_category_results
+    if float(result["similarity"]) >= minimum_similarity
+]
+
+if raw_category_results:
+    cutoff_col1, cutoff_col2, cutoff_col3 = st.columns(3)
+
+    cutoff_col1.metric(
+        "Total Retrieved",
+        len(raw_category_results)
+    )
+
+    cutoff_col2.metric(
+        "Meeting Cutoff",
+        len(category_results)
+    )
+
+    cutoff_col3.metric(
+        "Below Cutoff",
+        len(raw_category_results) - len(category_results)
+    )
+
+    st.caption(
+        f"Current similarity cutoff: {minimum_similarity:.2f}. "
+        "Counts apply only to retrieved projects, "
+        "not the entire database."
+    )
 
 if category_results:
 
@@ -501,7 +545,7 @@ if category_results:
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric("Retrieved Projects", len(category_results))
+    col1.metric("Displayed Projects", len(category_results))
     col2.metric("Flagged for Review", flagged_count)
     col3.metric("Unflagged Projects", unflagged_count)
     col4.metric("Flagged Percentage", f"{flagged_percentage:.1f}%")
@@ -576,6 +620,12 @@ if category_results:
                     "Original PJM Report",
                     result["source_url"]
                 )
+
+elif raw_category_results:
+    st.info(
+        "No retrieved projects meet the selected similarity cutoff. "
+        "Try lowering the minimum similarity."
+    )
 
 elif "category_results" in st.session_state:
     st.info("No matching reinforcement passages found.")
