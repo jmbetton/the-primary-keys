@@ -16,7 +16,7 @@ from search_queries import (
     get_report_details,
     get_filter_options
 )
-from embed_chunks import embed_query
+from embed_chunks import embed_query, embed_texts, QUERY_TASK
 from similar_reports import get_similar_reports
 
 st.set_page_config(
@@ -418,6 +418,12 @@ from upgrade_queries import UPGRADE_CATEGORIES
 from search_queries import search_upgrade_category
 
 
+@st.cache_data(show_spinner=False)
+def cached_category_embeddings(sentences):
+    return embed_texts(list(sentences), task=QUERY_TASK)
+
+
+
 CATEGORY_LABELS = {
     "line_rebuild": "Transmission Line Rebuild",
     "transformer_substation": "Transformer / Substation",
@@ -452,14 +458,14 @@ if st.button("Search Upgrade Category"):
     try:
         with st.spinner("Searching reinforcement sections..."):
 
-            category_embedding = cached_query_embedding(
-                UPGRADE_CATEGORIES[selected_category]
+            category_embeddings = cached_category_embeddings(
+                tuple(UPGRADE_CATEGORIES[selected_category])
             )
 
             with get_connection() as conn:
                 category_results = search_upgrade_category(
                     conn,
-                    category_embedding,
+                    category_embeddings,
                     limit=category_limit,
                     **active_filters
                 )

@@ -348,7 +348,7 @@ def get_reinforcement_findings(
 
 
 def search_upgrade_category(
-    conn, query_embedding, limit=50,
+    conn, query_embeddings, limit=50,
     fuel_types=None, statuses=None, queue_ids=None
 ):
     """Find relevant passages within reinforcement sections."""
@@ -361,10 +361,21 @@ def search_upgrade_category(
     if limit <= 0:
         return []
 
-    if len(query_embedding) != 768:
-        raise ValueError("Expected a 768-dimensional embedding")
+    if not query_embeddings:
+        return []
 
-    query = """
+    if any(len(vector) != 768 for vector in query_embeddings):
+        raise ValueError("Expected 768-dimensional embeddings")
+
+    distance_expression = ", ".join(
+        f"c.embedding <=> %(embedding_{i})s::vector"
+        for i in range(len(query_embeddings))
+    )
+
+    distance_expression = f"LEAST({distance_expression})"
+
+
+    query = f"""
         WITH best_matches AS (
             SELECT DISTINCT ON (d.queue_id)
                 d.queue_id,
@@ -380,8 +391,7 @@ def search_upgrade_category(
                 c.section_heading,
                 c.char_start,
                 c.char_end,
-                c.embedding <=> %(embedding)s::vector
-                    AS distance
+                {distance_expression} AS distance
 
             FROM chunks AS c
 
@@ -427,7 +437,10 @@ def search_upgrade_category(
     """
 
     parameters = {
-        "embedding": str(list(query_embedding)),
+        **{
+            f"embedding_{i}": str(list(vector))
+            for i, vector in enumerate(query_embeddings)
+        },
         "min_words": MIN_SEARCH_WORDS,
         "heading": REINFORCEMENT_HEADING_PATTERN,
         "fuel_types": fuel_types or None,
