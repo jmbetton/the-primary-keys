@@ -88,6 +88,100 @@ def parse_args():
     return args
 
 
+
+def score_category(conn, category, query_embeddings):
+    """Return each project's best reinforcement chunk for a category."""
+
+    if category not in UPGRADE_CATEGORIES:
+        raise ValueError(f"Unknown category: {category}")
+
+    if not query_embeddings:
+        raise ValueError("Category embeddings cannot be empty.")
+
+    if any(
+        len(vector) != EMBEDDING_DIMS
+        for vector in query_embeddings
+    ):
+        raise ValueError("Unexpected embedding dimensions.")
+
+    distance_terms = [
+        f"c.embedding <=> %(embedding_{i})s::vector"
+        for i in range(len(query_embeddings))
+    ]
+
+    distance_expression = (
+        "LEAST(" + ", ".join(distance_terms) + ")"
+    )
+
+    query = f"""
+        WITH scored_chunks AS MATERIALIZED (
+            SELECT
+                d.queue_id,
+                d.document_id,
+                d.file_name,
+                d.source_url,
+                p.project_name,
+                p.q_status,
+                p.type_clean,
+                p.mw_1,
+                p.q_year,
+                c.chunk_id,
+                c.section_heading,
+                c.chunk_text,
+                {distance_expression} AS distance
+            FROM chunks AS c
+            JOIN documents AS d
+                ON c.document_id = d.document_id
+            JOIN projects AS p
+                ON d.queue_id = p.q_id
+            WHERE NOT c.is_boilerplate
+                AND c.word_count >= %(min_words)s
+                AND c.embedding IS NOT NULL
+                AND c.embedding_model = %(model)s
+                AND d.status = 'processed'
+                AND c.section_heading ILIKE %(heading)s
+        ),
+        best_projects AS (
+            SELECT DISTINCT ON (queue_id)
+                *
+            FROM scored_chunks
+            WHERE distance BETWEEN 0 AND 2
+            ORDER BY
+                queue_id,
+                distance ASC,
+                document_id,
+                chunk_id
+        )
+        SELECT
+            best_projects.*,
+            1 - distance AS similarity
+        FROM best_projects
+        ORDER BY distance ASC, queue_id;
+    """
+
+    parameters = {
+        "min_words": MIN_SEARCH_WORDS,
+        "model": EMBEDDING_MODEL,
+        "heading": REINFORCEMENT_HEADING_PATTERN,
+    }
+
+    for i, vector in enumerate(query_embeddings):
+        parameters[f"embedding_{i}"] = str(
+            [float(value) for value in vector]
+        )
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+        results = cursor.fetchall()
+
+    for result in results:
+        result["category"] = category
+        result["distance"] = float(result["distance"])
+        result["similarity"] = float(result["similarity"])
+
+    return results
+
+
 def main():
     """Run the reproducible analysis pipeline."""
 
