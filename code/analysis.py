@@ -182,6 +182,53 @@ def score_category(conn, category, query_embeddings):
     return results
 
 
+
+def score_all_categories(conn):
+    """Score all upgrade categories across eligible PJM projects."""
+
+    all_results = []
+
+    for category, sentences in UPGRADE_CATEGORIES.items():
+
+        label = CATEGORY_LABELS.get(category, category)
+
+        print(f"Scoring category: {label}")
+
+        query_embeddings = embed_texts(
+            sentences,
+            task=QUERY_TASK
+        )
+
+        results = score_category(
+            conn,
+            category,
+            query_embeddings
+        )
+
+        all_results.extend(results)
+
+        print(f"  Projects scored: {len(results):,}")
+
+    scores = pd.DataFrame(all_results)
+
+    if scores.empty:
+        print("Warning: No eligible project scores found.")
+        return scores
+
+    scores["category_label"] = scores["category"].map(
+        CATEGORY_LABELS
+    )
+
+    scores = scores.sort_values(
+        ["category", "distance", "queue_id"]
+    ).reset_index(drop=True)
+
+    print(f"Total project-category scores: {len(scores):,}")
+    print(f"Unique projects scored: {scores['queue_id'].nunique():,}")
+
+    return scores
+
+
 def main():
     """Run the reproducible analysis pipeline."""
 
