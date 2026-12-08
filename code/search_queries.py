@@ -117,8 +117,8 @@ def semantic_search(
         raise ValueError("Expected a 768-dimensional embedding")
 
     query = """
-        WITH best_matches AS (
-            SELECT DISTINCT ON (d.queue_id)
+        WITH candidate_chunks AS MATERIALIZED (
+            SELECT
                 d.queue_id,
                 d.document_id,
                 d.file_name,
@@ -165,10 +165,16 @@ def semantic_search(
                   OR p.q_id = ANY(%(queue_ids)s::text[])
               )
 
-            ORDER BY
-                d.queue_id,
-                distance ASC,
-                c.chunk_id
+            ORDER BY c.embedding <=> %(embedding)s::vector
+
+            LIMIT %(candidate_limit)s
+        ),
+
+        best_matches AS (
+            SELECT DISTINCT ON (queue_id)
+                candidate_chunks.*
+            FROM candidate_chunks
+            ORDER BY queue_id, distance ASC, chunk_id
         )
 
         SELECT
@@ -186,6 +192,7 @@ def semantic_search(
         "embedding": str(list(query_embedding)),
         "model": EMBEDDING_MODEL,
         "limit": limit,
+        "candidate_limit": max(limit * 20, 400),
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
         "queue_ids": queue_ids or None
@@ -392,8 +399,48 @@ def search_upgrade_category(
     distance_expression = f"LEAST({distance_expression})"
 
 
+    candidate_queries = []
+
+    for i in range(len(query_embeddings)):
+        candidate_queries.append(f"""
+            (
+                SELECT c.chunk_id
+                FROM chunks AS c
+                JOIN documents AS d
+                    ON c.document_id = d.document_id
+                JOIN projects AS p
+                    ON d.queue_id = p.q_id
+                WHERE c.is_boilerplate = FALSE
+                  AND c.embedding IS NOT NULL
+                  AND c.embedding_model = %(model)s
+                  AND c.word_count >= %(min_words)s
+                  AND d.status = 'processed'
+                  AND c.section_heading ILIKE %(heading)s
+                  AND (
+                      %(fuel_types)s::text[] IS NULL
+                      OR p.type_clean = ANY(%(fuel_types)s::text[])
+                  )
+                  AND (
+                      %(statuses)s::text[] IS NULL
+                      OR p.q_status = ANY(%(statuses)s::text[])
+                  )
+                  AND (
+                      %(queue_ids)s::text[] IS NULL
+                      OR p.q_id = ANY(%(queue_ids)s::text[])
+                  )
+                ORDER BY c.embedding <=> %(embedding_{i})s::vector
+                LIMIT %(candidate_limit)s
+            )
+        """)
+
+    candidate_sql = " UNION ".join(candidate_queries)
+
     query = f"""
-        WITH best_matches AS (
+        WITH candidate_chunks AS MATERIALIZED (
+            {candidate_sql}
+        ),
+
+        best_matches AS (
             SELECT DISTINCT ON (d.queue_id)
                 d.queue_id,
                 d.document_id,
@@ -411,6 +458,9 @@ def search_upgrade_category(
                 {distance_expression} AS distance
 
             FROM chunks AS c
+
+            JOIN candidate_chunks AS candidates
+                ON c.chunk_id = candidates.chunk_id
 
             JOIN documents AS d
                 ON c.document_id = d.document_id
@@ -465,7 +515,8 @@ def search_upgrade_category(
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
         "queue_ids": queue_ids or None,
-        "limit": limit
+        "limit": limit,
+        "candidate_limit": max(limit * 20, 400)
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
