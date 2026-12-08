@@ -531,3 +531,303 @@ def search_upgrade_category(
         )
 
     return results
+
+
+def score_upgrade_corpus(
+    conn, query_embeddings,
+    fuel_types=None, statuses=None, queue_ids=None
+):
+    """Calculate exact category similarity across eligible reports."""
+
+    from upgrade_queries import (
+        REINFORCEMENT_HEADING_PATTERN,
+        MIN_SEARCH_WORDS
+    )
+
+    if not query_embeddings:
+        return []
+
+    if any(len(vector) != 768 for vector in query_embeddings):
+        raise ValueError("Expected 768-dimensional embeddings")
+
+    distance_expression = ", ".join(
+        f"c.embedding <=> %(embedding_{i})s::vector"
+        for i in range(len(query_embeddings))
+    )
+
+    distance_expression = f"LEAST({distance_expression})"
+
+    query = f"""
+        WITH scored_chunks AS MATERIALIZED (
+
+            SELECT
+                d.queue_id,
+                d.document_id,
+                d.file_name,
+                d.source_url,
+                p.project_name,
+                p.poi_name,
+                p.type_clean,
+                p.q_status,
+                p.mw_1,
+                c.chunk_id,
+                c.chunk_text,
+                c.section_heading,
+                c.char_start,
+                c.char_end,
+                {distance_expression} AS distance
+
+            FROM chunks AS c
+
+            JOIN documents AS d
+                ON c.document_id = d.document_id
+
+            JOIN projects AS p
+                ON d.queue_id = p.q_id
+
+            WHERE c.is_boilerplate = FALSE
+              AND c.embedding IS NOT NULL
+              AND c.embedding_model = %(model)s
+              AND c.word_count >= %(min_words)s
+              AND d.status = 'processed'
+              AND c.section_heading ILIKE %(heading)s
+
+              AND (
+                  %(fuel_types)s::text[] IS NULL
+                  OR p.type_clean = ANY(%(fuel_types)s::text[])
+              )
+
+              AND (
+                  %(statuses)s::text[] IS NULL
+                  OR p.q_status = ANY(%(statuses)s::text[])
+              )
+
+              AND (
+                  %(queue_ids)s::text[] IS NULL
+                  OR p.q_id = ANY(%(queue_ids)s::text[])
+              )
+        ),
+
+        best_reports AS (
+
+            SELECT DISTINCT ON (document_id)
+                scored_chunks.*
+
+            FROM scored_chunks
+
+            WHERE distance IS NOT NULL
+
+            ORDER BY
+                document_id,
+                distance ASC,
+                chunk_id
+        )
+
+        SELECT
+            best_reports.*,
+            1 - distance AS similarity
+
+        FROM best_reports
+
+        ORDER BY
+            distance ASC,
+            document_id;
+    """
+
+    parameters = {
+        **{
+            f"embedding_{i}": str(list(vector))
+            for i, vector in enumerate(query_embeddings)
+        },
+        "min_words": MIN_SEARCH_WORDS,
+        "model": EMBEDDING_MODEL,
+        "heading": REINFORCEMENT_HEADING_PATTERN,
+        "fuel_types": fuel_types or None,
+        "statuses": statuses or None,
+        "queue_ids": queue_ids or None
+    }
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+        results = cursor.fetchall()
+
+    for result in results:
+        result["similarity"] = float(result["similarity"])
+
+        result["review_flags"] = flag_upgrade_passage(
+            result.get("chunk_text")
+        )
+
+    return results
+
+
+def aggregate_project_scores(report_results):
+    """Aggregate report-level category scores by project."""
+
+    grouped = {}
+
+    for report in report_results:
+
+        queue_id = report["queue_id"]
+        similarity = float(report["similarity"])
+
+        if queue_id not in grouped:
+            grouped[queue_id] = {
+                "best_report": report,
+                "report_count": 0,
+                "flagged_report_count": 0
+            }
+
+        project = grouped[queue_id]
+
+        project["report_count"] += 1
+
+        if report.get("review_flags"):
+            project["flagged_report_count"] += 1
+
+        current_best = project["best_report"]
+
+        if (
+            similarity > float(current_best["similarity"])
+            or (
+                similarity == float(current_best["similarity"])
+                and report["document_id"] < current_best["document_id"]
+            )
+        ):
+            project["best_report"] = report
+
+    results = []
+
+    for queue_id, project in grouped.items():
+
+        result = dict(project["best_report"])
+
+        result["report_count"] = project["report_count"]
+
+        result["flagged_report_count"] = (
+            project["flagged_report_count"]
+        )
+
+        results.append(result)
+
+    results.sort(
+        key=lambda result: (
+            -float(result["similarity"]),
+            result["queue_id"]
+        )
+    )
+
+    return results
+
+
+def get_corpus_denominators(
+    conn,
+    fuel_types=None,
+    statuses=None,
+    queue_ids=None
+):
+    """Count processed reports and eligible research observations."""
+
+    from upgrade_queries import (
+        REINFORCEMENT_HEADING_PATTERN,
+        MIN_SEARCH_WORDS
+    )
+
+    query = """
+        WITH processed_reports AS MATERIALIZED (
+
+            SELECT
+                d.document_id,
+                d.queue_id
+
+            FROM documents AS d
+
+            JOIN projects AS p
+                ON d.queue_id = p.q_id
+
+            WHERE d.status = 'processed'
+
+              AND (
+                  %(fuel_types)s::text[] IS NULL
+                  OR p.type_clean = ANY(%(fuel_types)s::text[])
+              )
+
+              AND (
+                  %(statuses)s::text[] IS NULL
+                  OR p.q_status = ANY(%(statuses)s::text[])
+              )
+
+              AND (
+                  %(queue_ids)s::text[] IS NULL
+                  OR p.q_id = ANY(%(queue_ids)s::text[])
+              )
+        ),
+
+        reinforcement_reports AS MATERIALIZED (
+
+            SELECT DISTINCT
+                r.document_id,
+                r.queue_id
+
+            FROM processed_reports AS r
+
+            JOIN chunks AS c
+                ON r.document_id = c.document_id
+
+            WHERE c.section_heading ILIKE %(heading)s
+        ),
+
+        eligible_reports AS MATERIALIZED (
+
+            SELECT DISTINCT
+                r.document_id,
+                r.queue_id
+
+            FROM reinforcement_reports AS r
+
+            JOIN chunks AS c
+                ON r.document_id = c.document_id
+
+            WHERE c.section_heading ILIKE %(heading)s
+              AND c.is_boilerplate = FALSE
+              AND c.word_count >= %(min_words)s
+              AND c.embedding IS NOT NULL
+              AND c.embedding_model = %(model)s
+        )
+
+        SELECT
+            (
+                SELECT COUNT(*)
+                FROM processed_reports
+            ) AS processed_reports,
+
+            (
+                SELECT COUNT(*)
+                FROM reinforcement_reports
+            ) AS reinforcement_reports,
+
+            (
+                SELECT COUNT(*)
+                FROM eligible_reports
+            ) AS eligible_reports,
+
+            (
+                SELECT COUNT(DISTINCT queue_id)
+                FROM eligible_reports
+            ) AS eligible_projects;
+    """
+
+    parameters = {
+        "heading": REINFORCEMENT_HEADING_PATTERN,
+        "min_words": MIN_SEARCH_WORDS,
+        "model": EMBEDDING_MODEL,
+        "fuel_types": fuel_types or None,
+        "statuses": statuses or None,
+        "queue_ids": queue_ids or None
+    }
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, parameters)
+        result = cursor.fetchone()
+
+    return dict(result)
