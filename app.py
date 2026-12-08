@@ -629,3 +629,746 @@ elif raw_category_results:
 
 elif "category_results" in st.session_state:
     st.info("No matching reinforcement passages found.")
+
+
+# Corpus-wide upgrade research analysis.
+from search_queries import (
+    score_upgrade_corpus,
+    aggregate_project_scores,
+    get_corpus_denominators,
+    calculate_cutoff_sensitivity
+)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def load_corpus_analysis(category, sentences, filters):
+    """Retrieve corpus scores and research denominators."""
+
+    category_embeddings = cached_category_embeddings(
+        tuple(sentences)
+    )
+
+    with get_connection() as conn:
+
+        denominators = get_corpus_denominators(
+            conn,
+            **filters
+        )
+
+        report_results = score_upgrade_corpus(
+            conn,
+            category_embeddings,
+            **filters
+        )
+
+    project_results = aggregate_project_scores(
+        report_results
+    )
+
+    return {
+        "category": category,
+        "denominators": denominators,
+        "report_results": report_results,
+        "project_results": project_results
+    }
+
+
+st.divider()
+
+st.header("Corpus-Wide Upgrade Analysis")
+
+st.caption(
+    "Analyze all eligible network reinforcement reports "
+    "and evaluate findings across multiple similarity cutoffs."
+)
+
+corpus_category = st.selectbox(
+    "Select Research Category",
+    options=list(UPGRADE_CATEGORIES.keys()),
+    format_func=lambda category: CATEGORY_LABELS.get(
+        category, category
+    ),
+    key="corpus_category"
+)
+
+analysis_level = st.radio(
+    "Unit of Analysis",
+    options=["Report Level", "Project Level"],
+    horizontal=True,
+    key="corpus_analysis_level"
+)
+
+st.caption(
+    "Report-level analysis counts individual documents. "
+    "Project-level analysis counts unique queue IDs."
+)
+
+st.info(
+    "Corpus-wide analysis uses exact similarity scoring "
+    "rather than a limited nearest-neighbor search. "
+    "This operation may take longer."
+)
+
+if st.button(
+    "Run Corpus-Wide Analysis",
+    key="run_corpus_analysis"
+):
+
+    try:
+
+        with st.spinner(
+            "Scoring eligible reinforcement reports..."
+        ):
+
+            corpus_analysis = load_corpus_analysis(
+                corpus_category,
+                tuple(UPGRADE_CATEGORIES[corpus_category]),
+                active_filters
+            )
+
+            st.session_state["corpus_analysis"] = corpus_analysis
+
+            st.session_state["corpus_analysis_filters"] = {
+                key: list(value)
+                for key, value in active_filters.items()
+            }
+
+    except Exception as error:
+
+        st.session_state.pop("corpus_analysis", None)
+        st.session_state.pop("corpus_analysis_filters", None)
+
+        st.error(f"Corpus-wide analysis failed: {error}")
+
+
+corpus_analysis = st.session_state.get("corpus_analysis")
+
+if corpus_analysis is not None:
+
+    analyzed_category = corpus_analysis["category"]
+
+    if (
+        analyzed_category != corpus_category
+        or st.session_state.get("corpus_analysis_filters")
+        != active_filters
+    ):
+
+        st.warning(
+            "The category or project filters have changed. "
+            "Run the analysis again to update the findings."
+        )
+
+    else:
+
+        st.subheader(
+            CATEGORY_LABELS.get(
+                analyzed_category,
+                analyzed_category
+            )
+        )
+
+        if analysis_level == "Report Level":
+
+            corpus_results = corpus_analysis["report_results"]
+
+        else:
+
+            corpus_results = corpus_analysis["project_results"]
+
+        st.success(
+            f"Analysis complete: "
+            f"{len(corpus_results):,} scored observations."
+        )
+
+
+        st.subheader("Research Population")
+
+        denominators = corpus_analysis["denominators"]
+
+        denominator_col1, denominator_col2, \
+        denominator_col3, denominator_col4 = st.columns(4)
+
+        denominator_col1.metric(
+            "Processed Reports",
+            f"{denominators['processed_reports']:,}"
+        )
+
+        denominator_col2.metric(
+            "Reinforcement Reports",
+            f"{denominators['reinforcement_reports']:,}"
+        )
+
+        denominator_col3.metric(
+            "Eligible Reports",
+            f"{denominators['eligible_reports']:,}"
+        )
+
+        denominator_col4.metric(
+            "Eligible Projects",
+            f"{denominators['eligible_projects']:,}"
+        )
+
+        reinforcement_count = denominators[
+            "reinforcement_reports"
+        ]
+
+        eligible_count = denominators["eligible_reports"]
+
+        eligibility_rate = (
+            eligible_count / reinforcement_count * 100
+            if reinforcement_count else None
+        )
+
+        if eligibility_rate is not None:
+
+            st.caption(
+                f"{eligibility_rate:.1f}% of reports with "
+                "detected reinforcement sections contain "
+                "eligible embedded passages."
+            )
+
+        excluded_reports = (
+            reinforcement_count - eligible_count
+        )
+
+        if excluded_reports > 0:
+
+            st.info(
+                f"{excluded_reports:,} reinforcement reports "
+                "do not contain eligible embedded passages "
+                "and are excluded from semantic scoring."
+            )
+
+        expected_count = (
+            denominators["eligible_reports"]
+            if analysis_level == "Report Level"
+            else denominators["eligible_projects"]
+        )
+
+        actual_count = len(corpus_results)
+
+        if actual_count != expected_count:
+
+            st.warning(
+                f"Population discrepancy: "
+                f"{expected_count:,} eligible observations "
+                f"but {actual_count:,} successfully scored. "
+                "Sensitivity calculations will use the "
+                "successfully scored population."
+            )
+
+        st.caption(
+            "Reinforcement sections are identified using "
+            "stored chunk headings. Eligibility does not "
+            "establish whether an upgrade is required."
+        )
+
+        st.subheader("Similarity Score Summary")
+
+        st.caption(
+            f"Current unit of analysis: {analysis_level}"
+        )
+
+        if corpus_results:
+
+            from statistics import mean, median
+
+            scores = [
+                float(result["similarity"])
+                for result in corpus_results
+            ]
+
+            flagged_observations = sum(
+                bool(result.get("review_flags"))
+                for result in corpus_results
+            )
+
+            unflagged_observations = (
+                len(corpus_results) - flagged_observations
+            )
+
+            score_col1, score_col2, \
+            score_col3, score_col4 = st.columns(4)
+
+            score_col1.metric(
+                "Mean Similarity",
+                f"{mean(scores):.3f}"
+            )
+
+            score_col2.metric(
+                "Median Similarity",
+                f"{median(scores):.3f}"
+            )
+
+            score_col3.metric(
+                "Minimum Similarity",
+                f"{min(scores):.3f}"
+            )
+
+            score_col4.metric(
+                "Maximum Similarity",
+                f"{max(scores):.3f}"
+            )
+
+            review_col1, review_col2, \
+            review_col3 = st.columns(3)
+
+            review_col1.metric(
+                "Scored Observations",
+                f"{len(corpus_results):,}"
+            )
+
+            review_col2.metric(
+                "Flagged Observations",
+                f"{flagged_observations:,}"
+            )
+
+            review_col3.metric(
+                "Unflagged Observations",
+                f"{unflagged_observations:,}"
+            )
+
+            if analysis_level == "Project Level":
+
+                st.caption(
+                    "Each project is represented by its "
+                    "highest-scoring report. Review flags "
+                    "refer to that report's selected passage."
+                )
+
+            else:
+
+                st.caption(
+                    "Each report is represented by its "
+                    "highest-scoring reinforcement passage."
+                )
+
+        else:
+
+            st.info(
+                "No successfully scored observations "
+                "are available for this analysis."
+            )
+
+        st.divider()
+
+        st.subheader("Cutoff Sensitivity Analysis")
+
+        st.caption(
+            "Evaluate how matching counts and rates change "
+            "across different cosine similarity thresholds."
+        )
+
+        selected_cutoffs = st.multiselect(
+            "Select Similarity Cutoffs",
+            options=[
+                round(i / 100, 2)
+                for i in range(0, 101)
+            ],
+            default=[0.70, 0.75, 0.80, 0.85, 0.90],
+            format_func=lambda cutoff: f"{cutoff:.2f}",
+            key="corpus_sensitivity_cutoffs"
+        )
+
+        if not selected_cutoffs:
+
+            st.warning(
+                "Select at least one similarity cutoff."
+            )
+
+        elif corpus_results:
+
+            import pandas as pd
+
+            sensitivity_results = (
+                calculate_cutoff_sensitivity(
+                    corpus_results,
+                    cutoffs=selected_cutoffs
+                )
+            )
+
+            sensitivity_df = pd.DataFrame(
+                sensitivity_results
+            )
+
+            display_df = sensitivity_df.rename(
+                columns={
+                    "cutoff": "Cutoff",
+                    "total_scored": "Total Scored",
+                    "matching_count": "Matches",
+                    "below_cutoff": "Below Cutoff",
+                    "flagged_count": "Flagged Matches",
+                    "unflagged_count": "Unflagged Matches",
+                    "matching_rate": "Matching Rate (%)",
+                    "unflagged_matching_rate":
+                        "Unflagged Matching Rate (%)",
+                    "flagged_rate": "Flagged Rate (%)"
+                }
+            )
+
+            st.dataframe(
+                display_df,
+                hide_index=True,
+                use_container_width=True,
+                column_config={
+                    "Cutoff": st.column_config.NumberColumn(
+                        format="%.2f"
+                    ),
+                    "Matching Rate (%)":
+                        st.column_config.NumberColumn(
+                            format="%.2f%%"
+                        ),
+                    "Unflagged Matching Rate (%)":
+                        st.column_config.NumberColumn(
+                            format="%.2f%%"
+                        ),
+                    "Flagged Rate (%)":
+                        st.column_config.NumberColumn(
+                            format="%.2f%%"
+                        )
+                }
+            )
+
+            st.caption(
+                f"Matching rates use all "
+                f"{len(corpus_results):,} successfully "
+                "scored observations as the denominator. "
+                "Flagged rates use matching observations "
+                "at each cutoff as the denominator."
+            )
+
+            st.caption(
+                "These cutoffs are exploratory. "
+                "Manual passage review is required "
+                "before selecting a final threshold."
+            )
+
+        else:
+
+            st.info(
+                "No scored observations are available "
+                "for cutoff sensitivity analysis."
+            )
+
+        if selected_cutoffs and corpus_results:
+
+            st.subheader("Sensitivity Analysis Charts")
+
+            chart_df = sensitivity_df.copy()
+
+            chart_df = chart_df.set_index("cutoff")
+
+            chart_df.index.name = "Similarity Cutoff"
+
+            st.markdown("**Matching Counts by Cutoff**")
+
+            count_chart = chart_df[
+                [
+                    "matching_count",
+                    "flagged_count",
+                    "unflagged_count"
+                ]
+            ].rename(
+                columns={
+                    "matching_count": "All Matches",
+                    "flagged_count": "Flagged Matches",
+                    "unflagged_count": "Unflagged Matches"
+                }
+            )
+
+            st.line_chart(count_chart)
+
+            st.caption(
+                "Higher similarity cutoffs cannot increase "
+                "the number of matching observations."
+            )
+
+            st.markdown("**Matching Rates by Cutoff**")
+
+            rate_chart = chart_df[
+                [
+                    "matching_rate",
+                    "unflagged_matching_rate"
+                ]
+            ].rename(
+                columns={
+                    "matching_rate": "All Matches (%)",
+                    "unflagged_matching_rate":
+                        "Unflagged Matches (%)"
+                }
+            )
+
+            st.line_chart(rate_chart)
+
+            st.caption(
+                "Both matching rates use the successfully "
+                "scored population as their denominator."
+            )
+
+            st.markdown("**Flagged Rate by Cutoff**")
+
+            flagged_chart = chart_df[
+                ["flagged_rate"]
+            ].rename(
+                columns={
+                    "flagged_rate": "Flagged Matches (%)"
+                }
+            )
+
+            if flagged_chart.notna().any().any():
+
+                st.line_chart(flagged_chart)
+
+            else:
+
+                st.info(
+                    "No matching observations are available "
+                    "for calculating flagged rates."
+                )
+
+            st.caption(
+                "Flagged rates measure the proportion of "
+                "matching observations requiring review. "
+                "They are not confirmed false-positive rates."
+            )
+
+        st.divider()
+
+        st.subheader("Export Results for Manual Review")
+
+        st.caption(
+            "Download scored passages to evaluate retrieval "
+            "quality and identify potential false positives."
+        )
+
+        if corpus_results:
+
+            import pandas as pd
+
+            export_cutoff = st.slider(
+                "Minimum Similarity for Export",
+                min_value=-1.0,
+                max_value=1.0,
+                value=0.0,
+                step=0.01,
+                key="corpus_export_cutoff"
+            )
+
+            export_scope = st.radio(
+                "Review Scope",
+                options=[
+                    "All Matching Observations",
+                    "Flagged Observations Only",
+                    "Unflagged Observations Only"
+                ],
+                key="corpus_export_scope"
+            )
+
+            export_results = [
+                result
+                for result in corpus_results
+                if float(result["similarity"]) >= export_cutoff
+            ]
+
+            if export_scope == "Flagged Observations Only":
+
+                export_results = [
+                    result
+                    for result in export_results
+                    if result.get("review_flags")
+                ]
+
+            elif export_scope == "Unflagged Observations Only":
+
+                export_results = [
+                    result
+                    for result in export_results
+                    if not result.get("review_flags")
+                ]
+
+            export_rows = []
+
+            for result in export_results:
+
+                export_rows.append({
+                    "category": analyzed_category,
+                    "analysis_level": analysis_level,
+                    "queue_id": result["queue_id"],
+                    "document_id": result["document_id"],
+                    "chunk_id": result.get("chunk_id"),
+                    "project_name": result.get("project_name"),
+                    "fuel_type": result.get("type_clean"),
+                    "project_status": result.get("q_status"),
+                    "similarity": float(result["similarity"]),
+                    "review_flags": "; ".join(
+                        result.get("review_flags") or []
+                    ),
+                    "section_heading": result.get(
+                        "section_heading"
+                    ),
+                    "matching_passage": result.get("chunk_text"),
+                    "source_url": result.get("source_url"),
+                    "manual_classification": "",
+                    "reviewer_notes": ""
+                })
+
+            st.metric(
+                "Observations Available for Export",
+                f"{len(export_rows):,}"
+            )
+
+            if export_rows:
+
+                export_df = pd.DataFrame(export_rows)
+
+                export_df = export_df.sort_values(
+                    "similarity",
+                    ascending=False
+                )
+
+                csv_data = export_df.to_csv(
+                    index=False
+                ).encode("utf-8-sig")
+
+                st.download_button(
+                    label="Download Passage Review CSV",
+                    data=csv_data,
+                    file_name=(
+                        f"pjm_{analyzed_category}_"
+                        f"{analysis_level.lower().replace(' ', '_')}"
+                        f"_review.csv"
+                    ),
+                    mime="text/csv",
+                    key="download_corpus_review"
+                )
+
+            else:
+
+                st.info(
+                    "No observations meet the selected "
+                    "export criteria."
+                )
+
+            if selected_cutoffs:
+
+                sensitivity_csv = sensitivity_df.to_csv(
+                    index=False
+                ).encode("utf-8-sig")
+
+                st.download_button(
+                    label="Download Sensitivity Analysis CSV",
+                    data=sensitivity_csv,
+                    file_name=(
+                        f"pjm_{analyzed_category}_"
+                        f"{analysis_level.lower().replace(' ', '_')}"
+                        f"_sensitivity.csv"
+                    ),
+                    mime="text/csv",
+                    key="download_corpus_sensitivity"
+                )
+
+        st.divider()
+
+        st.subheader("Rule-Based Benchmark Comparison")
+
+        benchmark_matches = 393
+        benchmark_population = 2200
+
+        benchmark_rate = (
+            benchmark_matches / benchmark_population * 100
+        )
+
+        benchmark_col1, benchmark_col2, \
+        benchmark_col3 = st.columns(3)
+
+        benchmark_col1.metric(
+            "Rule-Based Upgrade Reports",
+            f"{benchmark_matches:,}"
+        )
+
+        benchmark_col2.metric(
+            "Approximate Benchmark Population",
+            f"{benchmark_population:,}"
+        )
+
+        benchmark_col3.metric(
+            "Approximate Rule-Based Rate",
+            f"{benchmark_rate:.2f}%"
+        )
+
+        st.caption(
+            "Preliminary benchmark supplied by the research "
+            "team. It represents clear upgrades across "
+            "reinforcement reports, not a specific category."
+        )
+
+        if analysis_level != "Report Level":
+
+            st.info(
+                "Switch to Report Level to view the "
+                "report-level benchmark context."
+            )
+
+        elif any(active_filters.values()):
+
+            st.info(
+                "The benchmark represents the broader "
+                "research population. Remove project filters "
+                "to view the unfiltered comparison context."
+            )
+
+        elif selected_cutoffs and corpus_results:
+
+            benchmark_df = sensitivity_df[
+                [
+                    "cutoff",
+                    "matching_count",
+                    "matching_rate",
+                    "unflagged_matching_rate"
+                ]
+            ].copy()
+
+            benchmark_df["rule_based_rate"] = benchmark_rate
+
+            benchmark_df = benchmark_df.rename(
+                columns={
+                    "cutoff": "Similarity Cutoff",
+                    "matching_count": "Semantic Matches",
+                    "matching_rate": "Semantic Match Rate (%)",
+                    "unflagged_matching_rate":
+                        "Unflagged Match Rate (%)",
+                    "rule_based_rate":
+                        "Overall Rule-Based Rate (%)"
+                }
+            )
+
+            st.dataframe(
+                benchmark_df,
+                hide_index=True,
+                use_container_width=True
+            )
+
+            st.line_chart(
+                benchmark_df.set_index("Similarity Cutoff")[
+                    [
+                        "Semantic Match Rate (%)",
+                        "Unflagged Match Rate (%)",
+                        "Overall Rule-Based Rate (%)"
+                    ]
+                ]
+            )
+
+            st.warning(
+                "This benchmark is contextual only. "
+                "Category-specific semantic matches and "
+                "overall rule-based upgrade findings measure "
+                "different outcomes and may use different "
+                "report populations."
+            )
+
+        st.caption(
+            "Do not select a similarity cutoff solely "
+            "because its matching rate is close to the "
+            "rule-based benchmark. Threshold selection "
+            "requires manual passage validation."
+        )
