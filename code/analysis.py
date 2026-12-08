@@ -78,6 +78,19 @@ def parse_args():
         help="Directory for analysis results and charts.",
     )
 
+
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Display configuration without connecting to the database.",
+    )
+
+    parser.add_argument(
+        "--logit",
+        action="store_true",
+        help="Include optional logistic regression.",
+    )
+
     args = parser.parse_args()
 
     if not 0 <= args.threshold <= 2:
@@ -584,6 +597,313 @@ def run_logistic_regression(
     return pd.DataFrame(estimates)
 
 
+
+def create_charts(overall, sensitivity, subgroups, output_dir):
+    """Generate interactive Plotly analysis charts."""
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    colors = {
+        "Withdrawn": "#D97706",
+        "Operational": "#2563EB",
+        "Active": "#64748B",
+        "Suspended": "#9333EA",
+        "Other / Unknown": "#9CA3AF",
+    }
+
+    overall = overall.copy()
+    sensitivity = sensitivity.copy()
+    subgroups = subgroups.copy()
+
+    for frame in [overall, sensitivity, subgroups]:
+        frame["category_label"] = (
+            frame["category"].map(CATEGORY_LABELS)
+        )
+
+    # Chart 1: Overall prevalence by outcome
+    fig1 = px.bar(
+        overall,
+        x="category_label",
+        y="tagged_pct",
+        color="outcome",
+        barmode="group",
+        color_discrete_map=colors,
+        hover_data=[
+            "total_projects",
+            "scored_projects",
+            "tagged_projects",
+            "unscored_projects",
+        ],
+        title="Network Upgrade Prevalence by Project Outcome",
+        labels={
+            "category_label": "Upgrade Category",
+            "tagged_pct": "Tagged Projects (%)",
+            "outcome": "Project Outcome",
+        },
+        template="plotly_white"
+    )
+
+    fig1.update_yaxes(range=[0, 100])
+
+    fig1.write_html(
+        str(output_dir / "upgrade_prevalence.html")
+    )
+
+    # Chart 2: Threshold sensitivity
+    sensitivity = sensitivity.sort_values("threshold")
+
+    fig2 = px.line(
+        sensitivity,
+        x="threshold",
+        y="tagged_pct",
+        color="outcome",
+        facet_col="category_label",
+        facet_col_wrap=2,
+        markers=True,
+        color_discrete_map=colors,
+        hover_data=[
+            "scored_projects",
+            "tagged_projects",
+        ],
+        title="Upgrade Classification Sensitivity",
+        labels={
+            "threshold": "Cosine Distance Threshold",
+            "tagged_pct": "Tagged Projects (%)",
+            "outcome": "Project Outcome",
+        },
+        template="plotly_white"
+    )
+
+    fig2.update_yaxes(range=[0, 100])
+    fig2.update_layout(height=750)
+
+    fig2.write_html(
+        str(output_dir / "threshold_sensitivity.html")
+    )
+
+    # Chart 3: Within-fuel outcome comparisons
+    fuel = subgroups[
+        subgroups["subgroup_type"] == "fuel_type"
+    ].copy()
+
+    fig3 = px.bar(
+        fuel,
+        x="subgroup",
+        y="difference_pp",
+        color="category_label",
+        barmode="group",
+        hover_data=[
+            "withdrawn_pct",
+            "operational_pct",
+        ],
+        title="Withdrawn vs. Operational: Differences by Fuel Type",
+        labels={
+            "subgroup": "Fuel Type",
+            "difference_pp": "Difference (Percentage Points)",
+            "category_label": "Upgrade Category",
+        },
+        template="plotly_white"
+    )
+
+    fig3.add_hline(
+        y=0,
+        line_dash="dash",
+        line_color="gray"
+    )
+
+    fig3.write_html(
+        str(output_dir / "fuel_type_comparison.html")
+    )
+
+    print("Generated three interactive Plotly charts.")
+
+
+
+def get_report_projects(conn):
+    """Retrieve all projects with at least one processed report."""
+
+    query = """
+        SELECT
+            p.q_id AS queue_id,
+            p.project_name,
+            p.q_status,
+            p.type_clean,
+            p.mw_1,
+            p.q_year
+        FROM projects AS p
+        WHERE EXISTS (
+            SELECT 1
+            FROM documents AS d
+            WHERE d.queue_id = p.q_id
+                AND d.status = 'processed'
+        )
+        ORDER BY p.q_id;
+    """
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query)
+        rows = cursor.fetchall()
+
+    return pd.DataFrame(rows)
+
+
+def complete_project_population(projects, scores):
+    """Retain all report projects, including unscored projects."""
+
+    if projects.empty:
+        raise ValueError("No projects with processed reports found.")
+
+    categories = pd.DataFrame({
+        "category": list(UPGRADE_CATEGORIES)
+    })
+
+    population = projects.merge(
+        categories,
+        how="cross"
+    )
+
+    score_columns = [
+        "queue_id",
+        "category",
+        "document_id",
+        "file_name",
+        "source_url",
+        "chunk_id",
+        "section_heading",
+        "chunk_text",
+        "distance",
+        "similarity",
+    ]
+
+    scores = scores.reindex(columns=score_columns)
+
+    completed = population.merge(
+        scores,
+        on=["queue_id", "category"],
+        how="left",
+        validate="one_to_one"
+    )
+
+    completed["distance"] = pd.to_numeric(
+        completed["distance"],
+        errors="coerce"
+    )
+
+    completed["category_label"] = (
+        completed["category"].map(CATEGORY_LABELS)
+    )
+
+    return completed
+
+
+
+def export_artifacts(
+    scores,
+    threshold,
+    output_dir,
+    include_logit=False
+):
+    """Generate reproducible analysis tables and charts."""
+
+    import json
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    tagged = classify_outcomes(
+        tag_projects(scores, threshold)
+    )
+
+    overall = summarize_outcomes(scores, threshold)
+
+    comparison = compare_outcomes(overall)
+
+    sensitivity = sensitivity_analysis(
+        scores,
+        selected_threshold=threshold
+    )
+
+    subgroup_summary = summarize_subgroups(
+        scores,
+        threshold
+    )
+
+    subgroup_comparison = compare_subgroups(
+        subgroup_summary
+    )
+
+    tables = {
+        "project_scores.csv": tagged,
+        "outcome_summary.csv": overall,
+        "outcome_comparison.csv": comparison,
+        "threshold_sensitivity.csv": sensitivity,
+        "subgroup_summary.csv": subgroup_summary,
+        "subgroup_comparison.csv": subgroup_comparison,
+    }
+
+    if include_logit:
+        tables["logistic_regression.csv"] = (
+            run_logistic_regression(scores, threshold)
+        )
+
+    for filename, frame in tables.items():
+        frame.to_csv(
+            output_dir / filename,
+            index=False
+        )
+
+        print(f"Saved {filename}: {len(frame):,} rows")
+
+    create_charts(
+        overall,
+        sensitivity,
+        subgroup_comparison,
+        output_dir
+    )
+
+    metadata = {
+        "embedding_model": EMBEDDING_MODEL,
+        "embedding_dimensions": EMBEDDING_DIMS,
+        "query_task": QUERY_TASK,
+        "selected_threshold": threshold,
+        "sensitivity_thresholds": sorted(
+            set(DISTANCE_THRESHOLDS) | {threshold}
+        ),
+        "minimum_search_words": MIN_SEARCH_WORDS,
+        "reinforcement_heading_pattern": (
+            REINFORCEMENT_HEADING_PATTERN
+        ),
+        "category_queries": UPGRADE_CATEGORIES,
+        "classification_rule": "distance < threshold",
+        "prevalence_denominator": "scored projects",
+        "unique_projects": int(
+            scores["queue_id"].nunique()
+        ),
+        "project_category_rows": len(scores),
+        "scored_rows": int(
+            scores["distance"].notna().sum()
+        ),
+        "unscored_rows": int(
+            scores["distance"].isna().sum()
+        ),
+        "raw_status_values": sorted(
+            scores["q_status"].dropna().astype(str).unique()
+        ),
+        "logistic_regression_requested": include_logit,
+    }
+
+    with open(
+        output_dir / "analysis_metadata.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(metadata, file, indent=4)
+
+    print("Saved analysis_metadata.json")
+    print(f"Analysis artifacts saved to {output_dir}")
+
+
 def main():
     """Run the reproducible analysis pipeline."""
 
@@ -607,7 +927,38 @@ def main():
             f"{len(sentences)} query sentences"
         )
 
-    print("\nAnalysis framework initialized.")
+
+    if args.dry_run:
+        print("\nDry run completed. No database connection made.")
+        return
+
+    print("\nConnecting to Cloud SQL...")
+
+    with get_connection() as conn:
+
+        projects = get_report_projects(conn)
+
+        print(
+            f"Projects with processed reports: "
+            f"{len(projects):,}"
+        )
+
+        scores = score_all_categories(conn)
+
+        scores = complete_project_population(
+            projects,
+            scores
+        )
+
+    export_artifacts(
+        scores,
+        args.threshold,
+        args.output_dir,
+        include_logit=args.logit
+    )
+
+    print("\nAnalysis completed successfully.")
+
 
 
 if __name__ == "__main__":
