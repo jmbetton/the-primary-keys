@@ -17,17 +17,36 @@ import re
 
 from chunk_text import PAGE_SEPARATOR, SECTION_NUMBER, find_sections
 
+# Each category is a few short sentences written the way the reinforcement sections
+# word an upgrade, one kind of work per sentence. The retrieval check
+# (eval_retrieval.py) found that queries phrased like the report text, about one
+# thing, find the right passage far more often than descriptions of the project.
+# Project traits (fuel, size, status) are not in the report text, so they belong in
+# SQL filters, not in these sentences. A chunk's distance to a category is its
+# smallest distance to any of the category's sentences.
 UPGRADE_CATEGORIES = {
-    "line_rebuild": (
-        "Rebuild or reconductor miles of transmission line to fix a thermal overload"
-    ),
-    "transformer_substation": (
-        "Replace or add a transformer, or expand a substation, to fix an overload"
-    ),
-    "breaker": "Replace circuit breakers that are over-dutied by short-circuit current",
-    "terminal_equipment": (
-        "Replace relays, wave traps or other terminal equipment to raise a line rating"
-    ),
+    "line_rebuild": [
+        "Rebuild the 230 kV line to relieve the thermal overload.",
+        "Reconductor the 138 kV line with higher capacity conductor.",
+        "A sag study is required to determine if the line can be operated above its"
+        " emergency rating.",
+    ],
+    "transformer_substation": [
+        "Replace the 500/230 kV transformer with a higher rated transformer.",
+        "Install a second 230/115 kV transformer at the substation.",
+        "Construct a new 345 kV substation and loop the line into it.",
+    ],
+    "breaker": [
+        "Replace the overdutied 138 kV circuit breakers with higher interrupting"
+        " ratings.",
+        "Install a new 345 kV bus tie circuit breaker at the station.",
+    ],
+    "terminal_equipment": [
+        "Replace the wave trap at the substation terminal.",
+        "Replace the line relays and upgrade the relay settings.",
+        "Replace the line leads, switches and risers at both terminals to increase"
+        " the line rating.",
+    ],
 }
 
 MIN_SEARCH_WORDS = 15  # searches skip shorter chunks; to be set with eval_retrieval.py

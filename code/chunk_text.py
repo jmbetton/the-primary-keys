@@ -14,12 +14,16 @@ leave out very short chunks.
 import bisect
 import re
 
-CHUNKER_VERSION = "2"  # 2: a known title followed by a dollar amount is a table cell
+# 2: a known title followed by a dollar amount is a table cell; 3: 200-word windows
+CHUNKER_VERSION = "3"
 
-TARGET_WORDS = 380  # about 500 tokens
-OVERLAP_WORDS = 60  # about 75 tokens
+# Window size picked with eval_retrieval.py on the full corpus: 200 words beat 380 and
+# 600 on both question sets (right passage in the top 5: 12 of 39 questions vs 7 at
+# 380). Overlap and tail merge stay about 16% of the window.
+TARGET_WORDS = 200  # about 270 tokens
+OVERLAP_WORDS = 32  # about 40 tokens
 MAX_UNIT_WORDS = 60  # longer units (tables, run-on text) are cut at line breaks
-MERGE_TAIL_WORDS = 60  # a last window this short is merged into the one before
+MERGE_TAIL_WORDS = 32  # a last window this short is merged into the one before
 MAX_HEADING_WORDS = 12
 MAX_SECTION_NUMBER_STEP = 2  # numbering may skip one ("2 Preface", then "4 General")
 BOILERPLATE_SHARE = 0.20  # text found in more than this share of reports is template
