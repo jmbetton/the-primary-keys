@@ -488,9 +488,27 @@ if category_results:
 
     st.subheader(CATEGORY_LABELS[searched_category])
 
-    st.metric(
-        "Retrieved Projects",
-        len(category_results)
+    flagged_count = sum(
+        bool(result.get("review_flags"))
+        for result in category_results
+    )
+
+    unflagged_count = len(category_results) - flagged_count
+
+    flagged_percentage = (
+        flagged_count / len(category_results) * 100
+    )
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Retrieved Projects", len(category_results))
+    col2.metric("Flagged for Review", flagged_count)
+    col3.metric("Unflagged Projects", unflagged_count)
+    col4.metric("Flagged Percentage", f"{flagged_percentage:.1f}%")
+
+    st.caption(
+        "Flags identify potential false positives. "
+        "Unflagged results are not confirmed upgrade requirements."
     )
 
     import pandas as pd
@@ -532,6 +550,23 @@ if category_results:
                 f"Cosine similarity: "
                 f"{result['similarity']:.3f}"
             )
+
+            review_flags = result.get("review_flags", [])
+
+            flag_labels = {
+                "template_note": "Potential generic template language",
+                "flowgates_table": "Contains Flowgates Addressed content",
+                "no_upgrades_statement": "Contains a no-upgrades statement"
+            }
+
+            if review_flags:
+                st.warning(
+                    "Manual review recommended: "
+                    + "; ".join(
+                        flag_labels.get(flag, flag)
+                        for flag in review_flags
+                    )
+                )
 
             st.markdown("**Matching Reinforcement Passage**")
             st.write(result["chunk_text"])

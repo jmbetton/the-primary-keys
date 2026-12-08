@@ -1,6 +1,7 @@
 """Database search functions for the Streamlit dashboard."""
 
 from psycopg.rows import dict_row
+from upgrade_filters import flag_upgrade_passage
 from embed_chunks import EMBEDDING_MODEL
 
 
@@ -522,4 +523,11 @@ def search_upgrade_category(
     with conn.cursor(row_factory=dict_row) as cursor:
         configure_vector_search(cursor)
         cursor.execute(query, parameters)
-        return cursor.fetchall()
+        results = cursor.fetchall()
+
+    for result in results:
+        result["review_flags"] = flag_upgrade_passage(
+            result.get("chunk_text")
+        )
+
+    return results
