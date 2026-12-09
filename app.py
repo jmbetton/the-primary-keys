@@ -403,7 +403,24 @@ if findings:
 
         with column:
             st.subheader(title)
-            st.bar_chart(chart_data)
+            import altair as alt
+
+            chart = alt.Chart(
+                chart_data.reset_index()
+            ).mark_bar().encode(
+                x=alt.X(
+                    "Classification:N",
+                    sort=["Yes", "No", "Unclear"],
+                    axis=alt.Axis(labelAngle=0)
+                ),
+                y=alt.Y("Projects:Q"),
+                tooltip=["Classification", "Projects"]
+            )
+
+            st.altair_chart(
+                chart,
+                use_container_width=True
+            )
 
     st.caption(
         "Unclear findings require additional manual review."
