@@ -50,6 +50,7 @@ DISTANCE_THRESHOLDS = (
 
 
 CATEGORY_LABELS = {
+    "any_upgrade": "Any Upgrade",
     "line_rebuild": "Transmission Line Rebuild",
     "transformer_substation": "Transformer / Substation",
     "breaker": "Circuit Breakers",
@@ -237,6 +238,59 @@ def score_all_categories(conn):
 
 
 
+
+def add_any_upgrade(scores):
+    """Add one combined upgrade score per project."""
+
+    base = scores[
+        scores["category"].isin(UPGRADE_CATEGORIES)
+    ].copy()
+
+    if base.duplicated(["queue_id", "category"]).any():
+        raise ValueError("Duplicate project-category scores.")
+
+    metadata_columns = [
+        "queue_id",
+        "project_name",
+        "q_status",
+        "type_clean",
+        "mw_1",
+        "q_year",
+    ]
+
+    metadata_columns = [
+        column for column in metadata_columns
+        if column in base.columns
+    ]
+
+    metadata = base[
+        metadata_columns
+    ].drop_duplicates("queue_id")
+
+    combined = (
+        base.groupby("queue_id", as_index=False)
+        .agg(
+            distance=("distance", "min"),
+            scored_categories=("distance", "count"),
+        )
+    )
+
+    combined = metadata.merge(
+        combined,
+        on="queue_id",
+        validate="one_to_one"
+    )
+
+    combined["category"] = "any_upgrade"
+    combined["category_label"] = "Any Upgrade"
+    combined["similarity"] = 1 - combined["distance"]
+
+    return pd.concat(
+        [base, combined],
+        ignore_index=True
+    )
+
+
 def tag_projects(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
     """Tag project-category matches below the distance threshold."""
 
@@ -324,40 +378,81 @@ def summarize_outcomes(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
 
 
 def compare_outcomes(summary):
-    """Compare withdrawn and operational category prevalence."""
+    """Compare withdrawal rates among tagged and untagged projects."""
 
-    comparison = summary[
-        summary["outcome"].isin(
-            ["Withdrawn", "Operational"]
+    comparisons = []
+
+    for (category, threshold), subset in summary.groupby(
+        ["category", "threshold"],
+        observed=True
+    ):
+
+        counts = subset.set_index("outcome")
+
+        def get_count(outcome, column):
+            if outcome not in counts.index:
+                return 0
+            return int(counts.loc[outcome, column])
+
+        withdrawn_scored = get_count(
+            "Withdrawn", "scored_projects"
         )
-    ].copy()
 
-    rates = comparison.pivot(
-        index=["category", "threshold"],
-        columns="outcome",
-        values="tagged_pct"
-    ).reset_index()
+        operational_scored = get_count(
+            "Operational", "scored_projects"
+        )
 
-    rates = rates.reindex(
-        columns=[
-            "category",
-            "threshold",
-            "Withdrawn",
-            "Operational"
-        ]
-    )
+        withdrawn_tagged = get_count(
+            "Withdrawn", "tagged_projects"
+        )
 
-    rates = rates.rename(columns={
-        "Withdrawn": "withdrawn_pct",
-        "Operational": "operational_pct",
-    })
+        operational_tagged = get_count(
+            "Operational", "tagged_projects"
+        )
 
-    rates["difference_pp"] = (
-        rates["withdrawn_pct"]
-        - rates["operational_pct"]
-    )
+        withdrawn_untagged = (
+            withdrawn_scored - withdrawn_tagged
+        )
 
-    return rates
+        operational_untagged = (
+            operational_scored - operational_tagged
+        )
+
+        tagged_total = (
+            withdrawn_tagged + operational_tagged
+        )
+
+        untagged_total = (
+            withdrawn_untagged + operational_untagged
+        )
+
+        tagged_rate = (
+            withdrawn_tagged / tagged_total
+            if tagged_total > 0 else np.nan
+        )
+
+        untagged_rate = (
+            withdrawn_untagged / untagged_total
+            if untagged_total > 0 else np.nan
+        )
+
+        comparisons.append({
+            "category": category,
+            "threshold": threshold,
+            "withdrawn_tagged": withdrawn_tagged,
+            "operational_tagged": operational_tagged,
+            "withdrawn_untagged": withdrawn_untagged,
+            "operational_untagged": operational_untagged,
+            "tagged_total": tagged_total,
+            "untagged_total": untagged_total,
+            "tagged_withdrawal_pct": tagged_rate * 100,
+            "untagged_withdrawal_pct": untagged_rate * 100,
+            "difference_pp": (
+                tagged_rate - untagged_rate
+            ) * 100,
+        })
+
+    return pd.DataFrame(comparisons)
 
 
 def sensitivity_analysis(scores, selected_threshold=None):
@@ -688,10 +783,10 @@ def create_charts(overall, sensitivity, subgroups, output_dir):
         color="category_label",
         barmode="group",
         hover_data=[
-            "withdrawn_pct",
-            "operational_pct",
+            "tagged_withdrawal_pct",
+            "untagged_withdrawal_pct",
         ],
-        title="Withdrawn vs. Operational: Differences by Fuel Type",
+        title="Withdrawal Rate Differences by Fuel Type",
         labels={
             "subgroup": "Fuel Type",
             "difference_pp": "Difference (Percentage Points)",
@@ -804,6 +899,8 @@ def export_artifacts(
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    scores = add_any_upgrade(scores)
 
     tagged = classify_outcomes(
         tag_projects(scores, threshold)
