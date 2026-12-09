@@ -392,53 +392,57 @@ def search_upgrade_category(
     if any(len(vector) != 768 for vector in query_embeddings):
         raise ValueError("Expected 768-dimensional embeddings")
 
-    distance_expression = ", ".join(
-        f"c.embedding <=> %(embedding_{i})s::vector"
-        for i in range(len(query_embeddings))
-    )
+    query = """
+        WITH query_vectors AS MATERIALIZED (
+            SELECT embedding
+            FROM unnest(
+                %(embeddings)s::text[]::vector[]
+            ) AS q(embedding)
+        ),
 
-    distance_expression = f"LEAST({distance_expression})"
+        candidate_chunks AS MATERIALIZED (
+            SELECT DISTINCT candidate.chunk_id
 
+            FROM query_vectors AS q
 
-    candidate_queries = []
-
-    for i in range(len(query_embeddings)):
-        candidate_queries.append(f"""
-            (
+            CROSS JOIN LATERAL (
                 SELECT c.chunk_id
+
                 FROM chunks AS c
+
                 JOIN documents AS d
                     ON c.document_id = d.document_id
+
                 JOIN projects AS p
                     ON d.queue_id = p.q_id
+
                 WHERE c.is_boilerplate = FALSE
                   AND c.embedding IS NOT NULL
                   AND c.embedding_model = %(model)s
                   AND c.word_count >= %(min_words)s
                   AND d.status = 'processed'
                   AND c.section_heading ILIKE %(heading)s
+
                   AND (
                       %(fuel_types)s::text[] IS NULL
                       OR p.type_clean = ANY(%(fuel_types)s::text[])
                   )
+
                   AND (
                       %(statuses)s::text[] IS NULL
                       OR p.q_status = ANY(%(statuses)s::text[])
                   )
+
                   AND (
                       %(queue_ids)s::text[] IS NULL
                       OR p.q_id = ANY(%(queue_ids)s::text[])
                   )
-                ORDER BY c.embedding <=> %(embedding_{i})s::vector
+
+                ORDER BY c.embedding <=> q.embedding
+
                 LIMIT %(candidate_limit)s
-            )
-        """)
 
-    candidate_sql = " UNION ".join(candidate_queries)
-
-    query = f"""
-        WITH candidate_chunks AS MATERIALIZED (
-            {candidate_sql}
+            ) AS candidate
         ),
 
         best_matches AS (
@@ -456,7 +460,10 @@ def search_upgrade_category(
                 c.section_heading,
                 c.char_start,
                 c.char_end,
-                {distance_expression} AS distance
+                (
+                    SELECT MIN(c.embedding <=> q.embedding)
+                    FROM query_vectors AS q
+                ) AS distance
 
             FROM chunks AS c
 
@@ -506,10 +513,10 @@ def search_upgrade_category(
     """
 
     parameters = {
-        **{
-            f"embedding_{i}": str(list(vector))
-            for i, vector in enumerate(query_embeddings)
-        },
+        "embeddings": [
+            str([float(value) for value in vector])
+            for vector in query_embeddings
+        ],
         "min_words": MIN_SEARCH_WORDS,
         "model": EMBEDDING_MODEL,
         "heading": REINFORCEMENT_HEADING_PATTERN,
@@ -550,14 +557,7 @@ def score_upgrade_corpus(
     if any(len(vector) != 768 for vector in query_embeddings):
         raise ValueError("Expected 768-dimensional embeddings")
 
-    distance_expression = ", ".join(
-        f"c.embedding <=> %(embedding_{i})s::vector"
-        for i in range(len(query_embeddings))
-    )
-
-    distance_expression = f"LEAST({distance_expression})"
-
-    query = f"""
+    query = """
         WITH scored_chunks AS MATERIALIZED (
 
             SELECT
@@ -575,7 +575,12 @@ def score_upgrade_corpus(
                 c.section_heading,
                 c.char_start,
                 c.char_end,
-                {distance_expression} AS distance
+                (
+                    SELECT MIN(c.embedding <=> q.embedding)
+                    FROM unnest(
+                        %(embeddings)s::text[]::vector[]
+                    ) AS q(embedding)
+                ) AS distance
 
             FROM chunks AS c
 
@@ -635,10 +640,10 @@ def score_upgrade_corpus(
     """
 
     parameters = {
-        **{
-            f"embedding_{i}": str(list(vector))
-            for i, vector in enumerate(query_embeddings)
-        },
+        "embeddings": [
+            str([float(value) for value in vector])
+            for vector in query_embeddings
+        ],
         "min_words": MIN_SEARCH_WORDS,
         "model": EMBEDDING_MODEL,
         "heading": REINFORCEMENT_HEADING_PATTERN,
