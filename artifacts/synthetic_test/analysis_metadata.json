@@ -1,0 +1,49 @@
+{
+    "embedding_model": "gemini-embedding-001",
+    "embedding_dimensions": 768,
+    "query_task": "RETRIEVAL_QUERY",
+    "selected_threshold": 0.2,
+    "sensitivity_thresholds": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3
+    ],
+    "minimum_search_words": 15,
+    "reinforcement_heading_pattern": "%system reinforcements%",
+    "category_queries": {
+        "line_rebuild": [
+            "Rebuild the 230 kV line to relieve the thermal overload.",
+            "Reconductor the 138 kV line with higher capacity conductor.",
+            "A sag study is required to determine if the line can be operated above its emergency rating."
+        ],
+        "transformer_substation": [
+            "Replace the 500/230 kV transformer with a higher rated transformer.",
+            "Install a second 230/115 kV transformer at the substation.",
+            "Construct a new 345 kV substation and loop the line into it."
+        ],
+        "breaker": [
+            "Replace the overdutied 138 kV circuit breakers with higher interrupting ratings.",
+            "Install a new 345 kV bus tie circuit breaker at the station."
+        ],
+        "terminal_equipment": [
+            "Replace the wave trap at the substation terminal.",
+            "Replace the line relays and upgrade the relay settings.",
+            "Replace the line leads, switches and risers at both terminals to increase the line rating."
+        ]
+    },
+    "classification_rule": "distance < threshold",
+    "prevalence_denominator": "scored projects",
+    "unique_projects": 500,
+    "project_category_rows": 2000,
+    "scored_rows": 1992,
+    "unscored_rows": 8,
+    "raw_status_values": [
+        "Active",
+        "Operational",
+        "Suspended",
+        "Withdrawn"
+    ],
+    "logistic_regression_requested": true
+}
