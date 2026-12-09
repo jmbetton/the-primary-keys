@@ -1,4 +1,6 @@
 from collections import defaultdict
+from search_queries import configure_vector_search
+from embed_chunks import EMBEDDING_MODEL
 
 
 def rank_similar_reports(matches, total_source_chunks, limit=5):
@@ -64,3 +66,81 @@ def rank_similar_reports(matches, total_source_chunks, limit=5):
     )
 
     return results[:limit]
+
+
+def get_similar_reports(conn, document_id, limit=5, neighbors=20):
+
+    if limit <= 0 or neighbors <= 0:
+        return []
+
+    count_query = """
+        SELECT COUNT(*)
+        FROM chunks
+        WHERE document_id = %(document_id)s
+          AND is_boilerplate = FALSE
+          AND word_count >= 15
+          AND embedding IS NOT NULL
+          AND embedding_model = %(model)s;
+    """
+
+    similarity_query = """
+        WITH source_chunks AS (
+            SELECT chunk_id, embedding
+            FROM chunks
+            WHERE document_id = %(document_id)s
+              AND is_boilerplate = FALSE
+          AND word_count >= 15
+              AND embedding IS NOT NULL
+          AND embedding_model = %(model)s
+        )
+        SELECT
+            source.chunk_id AS source_chunk_id,
+            neighbor.document_id,
+            1 - neighbor.distance AS similarity
+        FROM source_chunks AS source
+        CROSS JOIN LATERAL (
+            SELECT
+                candidate.document_id,
+                candidate.embedding <=> source.embedding AS distance
+            FROM chunks AS candidate
+            WHERE candidate.document_id <> %(document_id)s
+              AND candidate.is_boilerplate = FALSE
+              AND candidate.word_count >= 15
+              AND candidate.embedding IS NOT NULL
+              AND candidate.embedding_model = %(model)s
+            ORDER BY candidate.embedding <=> source.embedding
+            LIMIT %(neighbors)s
+        ) AS neighbor;
+    """
+
+    parameters = {
+        "document_id": document_id,
+        "neighbors": neighbors,
+        "model": EMBEDDING_MODEL
+    }
+
+    with conn.cursor() as cursor:
+        cursor.execute(count_query, parameters)
+        total_source_chunks = cursor.fetchone()[0]
+
+        if total_source_chunks == 0:
+            return []
+
+        configure_vector_search(cursor)
+        cursor.execute(similarity_query, parameters)
+        rows = cursor.fetchall()
+
+    matches = []
+
+    for row in rows:
+        matches.append({
+            "source_chunk_id": row[0],
+            "document_id": row[1],
+            "similarity": float(row[2])
+        })
+
+    return rank_similar_reports(
+        matches,
+        total_source_chunks,
+        limit
+    )
