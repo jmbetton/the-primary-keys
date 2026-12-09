@@ -697,126 +697,179 @@ def run_logistic_regression(
 
 
 
-def create_charts(overall, sensitivity, subgroups, output_dir):
-    """Generate interactive Plotly analysis charts."""
+def create_charts(
+    overall,
+    sensitivity,
+    subgroups,
+    output_dir,
+    validation=None,
+):
+    """Generate charts addressing the withdrawal research question."""
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    colors = {
-        "Withdrawn": "#D97706",
-        "Operational": "#2563EB",
-        "Active": "#64748B",
-        "Suspended": "#9333EA",
-        "Other / Unknown": "#9CA3AF",
-    }
+    # Chart 1: Withdrawal rates.
+    comparison = compare_outcomes(overall)
 
-    overall = overall.copy()
-    sensitivity = sensitivity.copy()
-    subgroups = subgroups.copy()
+    comparison["category_label"] = (
+        comparison["category"].map(CATEGORY_LABELS)
+    )
 
-    for frame in [overall, sensitivity, subgroups]:
-        frame["category_label"] = (
-            frame["category"].map(CATEGORY_LABELS)
-        )
-
-    # Chart 1: Overall prevalence by outcome
-    fig1 = px.bar(
-        overall,
-        x="category_label",
-        y="tagged_pct",
-        color="outcome",
-        barmode="group",
-        color_discrete_map=colors,
-        hover_data=[
-            "total_projects",
-            "scored_projects",
-            "tagged_projects",
-            "unscored_projects",
+    chart_data = comparison.melt(
+        id_vars=[
+            "category",
+            "category_label",
+            "tagged_total",
+            "untagged_total",
         ],
-        title="Network Upgrade Prevalence by Project Outcome",
+        value_vars=[
+            "tagged_withdrawal_pct",
+            "untagged_withdrawal_pct",
+        ],
+        var_name="classification",
+        value_name="withdrawal_pct",
+    )
+
+    chart_data["classification"] = (
+        chart_data["classification"].map({
+            "tagged_withdrawal_pct": "Tagged",
+            "untagged_withdrawal_pct": "Untagged",
+        })
+    )
+
+    chart_data["group_projects"] = np.where(
+        chart_data["classification"].eq("Tagged"),
+        chart_data["tagged_total"],
+        chart_data["untagged_total"],
+    )
+
+    fig1 = px.bar(
+        chart_data,
+        x="category_label",
+        y="withdrawal_pct",
+        color="classification",
+        barmode="group",
+        hover_data=["group_projects"],
+        category_orders={
+            "category_label": list(CATEGORY_LABELS.values())
+        },
+        color_discrete_map={
+            "Tagged": "#D97706",
+            "Untagged": "#2563EB",
+        },
+        title="Withdrawal Rates by Upgrade Classification",
         labels={
             "category_label": "Upgrade Category",
-            "tagged_pct": "Tagged Projects (%)",
-            "outcome": "Project Outcome",
+            "withdrawal_pct": "Withdrawal Rate (%)",
+            "classification": "Embedding Classification",
+            "group_projects": "Projects in Group",
         },
-        template="plotly_white"
+        template="plotly_white",
     )
 
     fig1.update_yaxes(range=[0, 100])
 
     fig1.write_html(
-        str(output_dir / "upgrade_prevalence.html")
+        str(output_dir / "withdrawal_rates.html")
     )
 
-    # Chart 2: Threshold sensitivity
-    sensitivity = sensitivity.sort_values("threshold")
+    # Chart 2: Sensitivity of withdrawal rate differences.
+    sensitivity_comparison = compare_outcomes(sensitivity)
+
+    sensitivity_comparison["category_label"] = (
+        sensitivity_comparison["category"].map(CATEGORY_LABELS)
+    )
+
+    sensitivity_comparison = (
+        sensitivity_comparison.sort_values("threshold")
+    )
 
     fig2 = px.line(
-        sensitivity,
+        sensitivity_comparison,
         x="threshold",
-        y="tagged_pct",
-        color="outcome",
-        facet_col="category_label",
-        facet_col_wrap=2,
+        y="difference_pp",
+        color="category_label",
         markers=True,
-        color_discrete_map=colors,
         hover_data=[
-            "scored_projects",
-            "tagged_projects",
+            "tagged_withdrawal_pct",
+            "untagged_withdrawal_pct",
+            "tagged_total",
+            "untagged_total",
         ],
-        title="Upgrade Classification Sensitivity",
+        title="Withdrawal Rate Differences Across Distance Thresholds",
         labels={
             "threshold": "Cosine Distance Threshold",
-            "tagged_pct": "Tagged Projects (%)",
-            "outcome": "Project Outcome",
+            "difference_pp": "Withdrawal Rate Difference (pp)",
+            "category_label": "Upgrade Category",
         },
-        template="plotly_white"
+        template="plotly_white",
     )
 
-    fig2.update_yaxes(range=[0, 100])
-    fig2.update_layout(height=750)
+    fig2.add_hline(
+        y=0,
+        line_dash="dash",
+        line_color="gray",
+    )
+
+    fig2.add_vline(
+        x=float(overall["threshold"].iloc[0]),
+        line_dash="dot",
+        annotation_text="Selected threshold",
+    )
 
     fig2.write_html(
         str(output_dir / "threshold_sensitivity.html")
     )
 
-    # Chart 3: Within-fuel outcome comparisons
-    fuel = subgroups[
-        subgroups["subgroup_type"] == "fuel_type"
-    ].copy()
+    # Chart 3: Rule-based reinforcement validation.
+    if validation is not None and not validation.empty:
 
-    fig3 = px.bar(
-        fuel,
-        x="subgroup",
-        y="difference_pp",
-        color="category_label",
-        barmode="group",
-        hover_data=[
-            "tagged_withdrawal_pct",
-            "untagged_withdrawal_pct",
-        ],
-        title="Withdrawal Rate Differences by Fuel Type",
-        labels={
-            "subgroup": "Fuel Type",
-            "difference_pp": "Difference (Percentage Points)",
-            "category_label": "Upgrade Category",
-        },
-        template="plotly_white"
-    )
+        validation = validation.copy()
 
-    fig3.add_hline(
-        y=0,
-        line_dash="dash",
-        line_color="gray"
-    )
+        validation["category_label"] = (
+            validation["category"].map(CATEGORY_LABELS)
+        )
 
-    fig3.write_html(
-        str(output_dir / "fuel_type_comparison.html")
-    )
+        validation = validation.sort_values("threshold")
 
-    print("Generated three interactive Plotly charts.")
+        fig3 = px.line(
+            validation,
+            x="threshold",
+            y="tagged_pct",
+            color="rule_based_status",
+            facet_col="category_label",
+            facet_col_wrap=2,
+            markers=True,
+            hover_data=[
+                "total_projects",
+                "scored_projects",
+                "tagged_projects",
+                "unscored_projects",
+            ],
+            color_discrete_map={
+                "Upgrades": "#16A34A",
+                "No upgrades": "#D97706",
+                "Unclear": "#64748B",
+            },
+            title="Embedding Tags vs. Rule-Based Reinforcement Findings",
+            labels={
+                "threshold": "Cosine Distance Threshold",
+                "tagged_pct": "Tagged Projects (%)",
+                "rule_based_status": "Rule-Based Status",
+                "category_label": "Upgrade Category",
+            },
+            template="plotly_white",
+        )
 
+        fig3.update_yaxes(range=[0, 100])
+        fig3.update_layout(height=950)
+
+        fig3.write_html(
+            str(output_dir / "rule_based_validation.html")
+        )
+
+    print("Generated updated analysis charts.")
 
 
 def get_report_projects(conn):
@@ -949,6 +1002,10 @@ def export_artifacts(
             selected_threshold=threshold
         )
 
+    tables["withdrawal_sensitivity.csv"] = (
+        compare_outcomes(sensitivity)
+    )
+
     if include_logit:
         tables["logistic_regression.csv"] = (
             run_logistic_regression(scores, threshold)
@@ -966,7 +1023,8 @@ def export_artifacts(
         overall,
         sensitivity,
         subgroup_comparison,
-        output_dir
+        output_dir,
+        validation=tables.get("rule_based_validation.csv"),
     )
 
     metadata = {
@@ -983,7 +1041,12 @@ def export_artifacts(
         ),
         "category_queries": UPGRADE_CATEGORIES,
         "classification_rule": "distance < threshold",
-        "prevalence_denominator": "scored projects",
+        "prevalence_denominator": "determinate classifications",
+        "primary_outcome": "withdrawal among withdrawn and operational projects",
+        "primary_comparison": "tagged versus untagged withdrawal rates",
+        "any_upgrade_definition": "tagged in at least one upgrade category",
+        "threshold_status": "provisional",
+        "rule_based_validation": "general reinforcement status, not category-specific ground truth",
         "unique_projects": int(
             scores["queue_id"].nunique()
         ),
