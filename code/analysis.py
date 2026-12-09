@@ -38,14 +38,22 @@ ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 
 # Exploratory cosine distance thresholds.
 # Final thresholds require manual passage validation.
-DEFAULT_DISTANCE_THRESHOLD = 0.20
+DEFAULT_DISTANCE_THRESHOLD = 0.29
 
 DISTANCE_THRESHOLDS = (
-    0.10,
-    0.15,
-    0.20,
-    0.25,
-    0.30,
+    0.260,
+    0.265,
+    0.270,
+    0.275,
+    0.280,
+    0.285,
+    0.290,
+    0.295,
+    0.300,
+    0.305,
+    0.310,
+    0.315,
+    0.320,
 )
 
 
@@ -256,6 +264,8 @@ def add_any_upgrade(scores):
         "type_clean",
         "mw_1",
         "q_year",
+        "rule_based_status",
+        "rule_report_count",
     ]
 
     metadata_columns = [
@@ -933,6 +943,12 @@ def export_artifacts(
         "subgroup_comparison.csv": subgroup_comparison,
     }
 
+    if "rule_based_status" in scores.columns:
+        tables["rule_based_validation.csv"] = validate_thresholds(
+            scores,
+            selected_threshold=threshold
+        )
+
     if include_logit:
         tables["logistic_regression.csv"] = (
             run_logistic_regression(scores, threshold)
@@ -995,6 +1011,131 @@ def export_artifacts(
     print(f"Analysis artifacts saved to {output_dir}")
 
 
+
+def classify_rule_based_reports(reports):
+    """Aggregate rule-based reinforcement findings by project."""
+
+    records = []
+
+    for report in reports:
+        status = reinforcement_status(
+            report["queue_id"],
+            report["full_text"] or ""
+        )
+
+        caused = status.get("caused")
+        share = status.get("share")
+
+        if caused is True or share is True:
+            classification = "Upgrades"
+        elif caused is False and share is False:
+            classification = "No upgrades"
+        else:
+            classification = "Unclear"
+
+        records.append({
+            "queue_id": report["queue_id"],
+            "report_rule_status": classification,
+        })
+
+    if not records:
+        return pd.DataFrame(columns=[
+            "queue_id",
+            "rule_based_status",
+            "rule_report_count",
+        ])
+
+    reports_df = pd.DataFrame(records)
+
+    def aggregate_status(values):
+        if values.eq("Upgrades").any():
+            return "Upgrades"
+
+        if values.eq("No upgrades").all():
+            return "No upgrades"
+
+        return "Unclear"
+
+    return (
+        reports_df.groupby("queue_id", as_index=False)
+        .agg(
+            rule_based_status=(
+                "report_rule_status",
+                aggregate_status
+            ),
+            rule_report_count=(
+                "report_rule_status",
+                "size"
+            ),
+        )
+    )
+
+
+def get_rule_based_classifications(conn):
+    """Read processed reports and classify reinforcement requirements."""
+
+    query = """
+        SELECT
+            queue_id,
+            document_id,
+            full_text
+        FROM documents
+        WHERE status = 'processed'
+        ORDER BY queue_id, document_id;
+    """
+
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query)
+        reports = cursor.fetchall()
+
+    return classify_rule_based_reports(reports)
+
+
+
+def validate_thresholds(scores, selected_threshold=None):
+    """Compare embedding tags with rule-based reinforcement findings."""
+
+    thresholds = set(DISTANCE_THRESHOLDS)
+
+    if selected_threshold is not None:
+        thresholds.add(selected_threshold)
+
+    results = []
+
+    for threshold in sorted(thresholds):
+        tagged = tag_projects(scores, threshold)
+
+        summary = (
+            tagged.groupby(
+                ["category", "rule_based_status"],
+                observed=True
+            )
+            .agg(
+                total_projects=("queue_id", "nunique"),
+                scored_projects=("tagged", "count"),
+                tagged_projects=("tagged", "sum"),
+                median_distance=("distance", "median"),
+            )
+            .reset_index()
+        )
+
+        summary["unscored_projects"] = (
+            summary["total_projects"]
+            - summary["scored_projects"]
+        )
+
+        summary["tagged_pct"] = (
+            100 * summary["tagged_projects"]
+            / summary["scored_projects"].replace(0, np.nan)
+        )
+
+        summary["threshold"] = threshold
+
+        results.append(summary)
+
+    return pd.concat(results, ignore_index=True)
+
+
 def main():
     """Run the reproducible analysis pipeline."""
 
@@ -1040,6 +1181,25 @@ def main():
             projects,
             scores
         )
+
+
+        print("Classifying reinforcement sections...")
+        rules = get_rule_based_classifications(conn)
+
+    scores = scores.merge(
+        rules,
+        on="queue_id",
+        how="left",
+        validate="many_to_one"
+    )
+
+    scores["rule_based_status"] = (
+        scores["rule_based_status"].fillna("Unclear")
+    )
+
+    scores["rule_report_count"] = (
+        scores["rule_report_count"].fillna(0).astype(int)
+    )
 
     export_artifacts(
         scores,
