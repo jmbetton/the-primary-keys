@@ -117,16 +117,7 @@ def score_category(conn, category, query_embeddings):
     ):
         raise ValueError("Unexpected embedding dimensions.")
 
-    distance_terms = [
-        f"c.embedding <=> %(embedding_{i})s::vector"
-        for i in range(len(query_embeddings))
-    ]
-
-    distance_expression = (
-        "LEAST(" + ", ".join(distance_terms) + ")"
-    )
-
-    query = f"""
+    query = """
         WITH scored_chunks AS MATERIALIZED (
             SELECT
                 d.queue_id,
@@ -141,7 +132,12 @@ def score_category(conn, category, query_embeddings):
                 c.chunk_id,
                 c.section_heading,
                 c.chunk_text,
-                {distance_expression} AS distance
+                (
+                    SELECT MIN(c.embedding <=> q.embedding)
+                    FROM unnest(
+                        %(embeddings)s::text[]::vector[]
+                    ) AS q(embedding)
+                ) AS distance
             FROM chunks AS c
             JOIN documents AS d
                 ON c.document_id = d.document_id
@@ -176,12 +172,11 @@ def score_category(conn, category, query_embeddings):
         "min_words": MIN_SEARCH_WORDS,
         "model": EMBEDDING_MODEL,
         "heading": REINFORCEMENT_HEADING_PATTERN,
+        "embeddings": [
+            str([float(value) for value in vector])
+            for vector in query_embeddings
+        ],
     }
-
-    for i, vector in enumerate(query_embeddings):
-        parameters[f"embedding_{i}"] = str(
-            [float(value) for value in vector]
-        )
 
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, parameters)
@@ -193,7 +188,6 @@ def score_category(conn, category, query_embeddings):
         result["similarity"] = float(result["similarity"])
 
     return results
-
 
 
 def score_all_categories(conn):
