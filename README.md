@@ -44,7 +44,6 @@ Our project turns thousands of PDF engineering reports into a searchable databas
 The first full run was done locally. After that, the database and dashboard run on **Google Cloud** (Cloud SQL and Cloud Run), and scheduled jobs check PJM's site for new or revised reports and process only those.
 
 ## Dashboard/Findings
-## Dashboard/Findings
 
 ### Dashboard Overview
 
