@@ -29,8 +29,22 @@ For each project, PJM publishes a **System Impact Study** report: the engineerin
 
 ## How Our Project Works
 
-## Reproducing 
+Our project turns thousands of PDF engineering reports into a searchable database, then uses that database to connect what each report says to whether the project was later withdrawn. It works in five stages:
+
+1. **Load the queue data.** We load the LBNL Queued Up file into a Postgres database, keeping only the PJM projects. This gives each project its status, dates, fuel type and size.
+
+2. **Collect the reports.** A script checks PJM's public queue list for each project's System Impact Study and downloads any report we don't already have, or one PJM has updated since our last download.
+
+3. **Read and split the reports.** We extract the text of each report page by page. Scanned pages with no readable text go through OCR. Each report is then split into short, overlapping passages tied to the section heading they came from, so a search result can point to the exact part of the report it matched.
+
+4. **Embed and store.** Each passage is turned into an embedding, a list of numbers that represents its meaning, using Google's Vertex AI. The embeddings are stored in Postgres with the **pgvector** extension, so the database can find passages that are similar in meaning to a search, even when they use different words.
+
+5. **Search and analyze.** For each type of network upgrade (such as rebuilding a line or replacing a transformer), we search each report's upgrade sections for passages that match it, then use SQL to compare withdrawal rates between projects whose reports call for that upgrade and projects whose reports don't. A **Streamlit** dashboard shows these results and lets users search the reports, read a full report and find similar projects.
+
+The first full run was done locally. After that, the database and dashboard run on **Google Cloud** (Cloud SQL and Cloud Run), and scheduled jobs check PJM's site for new or revised reports and process only those.
 
 ## Dashboard/Findings
+
+## Reproducing 
 
 ## Extensions
