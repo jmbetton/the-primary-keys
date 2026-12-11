@@ -1,0 +1,371 @@
+category,outcome,total_projects,scored_projects,tagged_projects,unscored_projects,tagged_rate,tagged_pct,threshold,subgroup_type,subgroup
+any_upgrade,Active,33,27,4,6,0.14814814814814814,14.814814814814813,0.29,fuel_type,Battery
+any_upgrade,Operational,36,24,1,12,0.041666666666666664,4.166666666666666,0.29,fuel_type,Battery
+any_upgrade,Suspended,11,8,1,3,0.125,12.5,0.29,fuel_type,Battery
+any_upgrade,Withdrawn,167,138,27,29,0.1956521739130435,19.565217391304348,0.29,fuel_type,Battery
+breaker,Active,33,27,1,6,0.037037037037037035,3.7037037037037033,0.29,fuel_type,Battery
+breaker,Operational,36,24,0,12,0.0,0.0,0.29,fuel_type,Battery
+breaker,Suspended,11,8,0,3,0.0,0.0,0.29,fuel_type,Battery
+breaker,Withdrawn,167,138,2,29,0.014492753623188406,1.4492753623188406,0.29,fuel_type,Battery
+line_rebuild,Active,33,27,3,6,0.1111111111111111,11.11111111111111,0.29,fuel_type,Battery
+line_rebuild,Operational,36,24,1,12,0.041666666666666664,4.166666666666666,0.29,fuel_type,Battery
+line_rebuild,Suspended,11,8,1,3,0.125,12.5,0.29,fuel_type,Battery
+line_rebuild,Withdrawn,167,138,25,29,0.18115942028985507,18.115942028985508,0.29,fuel_type,Battery
+terminal_equipment,Active,33,27,0,6,0.0,0.0,0.29,fuel_type,Battery
+terminal_equipment,Operational,36,24,0,12,0.0,0.0,0.29,fuel_type,Battery
+terminal_equipment,Suspended,11,8,0,3,0.0,0.0,0.29,fuel_type,Battery
+terminal_equipment,Withdrawn,167,138,0,29,0.0,0.0,0.29,fuel_type,Battery
+transformer_substation,Active,33,27,0,6,0.0,0.0,0.29,fuel_type,Battery
+transformer_substation,Operational,36,24,0,12,0.0,0.0,0.29,fuel_type,Battery
+transformer_substation,Suspended,11,8,0,3,0.0,0.0,0.29,fuel_type,Battery
+transformer_substation,Withdrawn,167,138,6,29,0.043478260869565216,4.3478260869565215,0.29,fuel_type,Battery
+any_upgrade,Active,1,0,0,1,,,0.29,fuel_type,Coal
+any_upgrade,Operational,17,14,0,3,0.0,0.0,0.29,fuel_type,Coal
+any_upgrade,Withdrawn,5,4,1,1,0.25,25.0,0.29,fuel_type,Coal
+breaker,Active,1,0,0,1,,,0.29,fuel_type,Coal
+breaker,Operational,17,14,0,3,0.0,0.0,0.29,fuel_type,Coal
+breaker,Withdrawn,5,4,1,1,0.25,25.0,0.29,fuel_type,Coal
+line_rebuild,Active,1,0,0,1,,,0.29,fuel_type,Coal
+line_rebuild,Operational,17,14,0,3,0.0,0.0,0.29,fuel_type,Coal
+line_rebuild,Withdrawn,5,4,0,1,0.0,0.0,0.29,fuel_type,Coal
+terminal_equipment,Active,1,0,0,1,,,0.29,fuel_type,Coal
+terminal_equipment,Operational,17,14,0,3,0.0,0.0,0.29,fuel_type,Coal
+terminal_equipment,Withdrawn,5,4,0,1,0.0,0.0,0.29,fuel_type,Coal
+transformer_substation,Active,1,0,0,1,,,0.29,fuel_type,Coal
+transformer_substation,Operational,17,14,0,3,0.0,0.0,0.29,fuel_type,Coal
+transformer_substation,Withdrawn,5,4,0,1,0.0,0.0,0.29,fuel_type,Coal
+any_upgrade,Operational,1,1,0,0,0.0,0.0,0.29,fuel_type,Diesel
+any_upgrade,Withdrawn,2,1,0,1,0.0,0.0,0.29,fuel_type,Diesel
+breaker,Operational,1,1,0,0,0.0,0.0,0.29,fuel_type,Diesel
+breaker,Withdrawn,2,1,0,1,0.0,0.0,0.29,fuel_type,Diesel
+line_rebuild,Operational,1,1,0,0,0.0,0.0,0.29,fuel_type,Diesel
+line_rebuild,Withdrawn,2,1,0,1,0.0,0.0,0.29,fuel_type,Diesel
+terminal_equipment,Operational,1,1,0,0,0.0,0.0,0.29,fuel_type,Diesel
+terminal_equipment,Withdrawn,2,1,0,1,0.0,0.0,0.29,fuel_type,Diesel
+transformer_substation,Operational,1,1,0,0,0.0,0.0,0.29,fuel_type,Diesel
+transformer_substation,Withdrawn,2,1,0,1,0.0,0.0,0.29,fuel_type,Diesel
+any_upgrade,Active,14,14,4,0,0.2857142857142857,28.57142857142857,0.29,fuel_type,Gas
+any_upgrade,Operational,211,167,31,44,0.18562874251497005,18.562874251497004,0.29,fuel_type,Gas
+any_upgrade,Suspended,1,0,0,1,,,0.29,fuel_type,Gas
+any_upgrade,Withdrawn,192,176,52,16,0.29545454545454547,29.545454545454547,0.29,fuel_type,Gas
+breaker,Active,14,14,2,0,0.14285714285714285,14.285714285714285,0.29,fuel_type,Gas
+breaker,Operational,211,167,5,44,0.029940119760479042,2.9940119760479043,0.29,fuel_type,Gas
+breaker,Suspended,1,0,0,1,,,0.29,fuel_type,Gas
+breaker,Withdrawn,192,176,6,16,0.03409090909090909,3.4090909090909087,0.29,fuel_type,Gas
+line_rebuild,Active,14,14,3,0,0.21428571428571427,21.428571428571427,0.29,fuel_type,Gas
+line_rebuild,Operational,211,167,26,44,0.15568862275449102,15.568862275449103,0.29,fuel_type,Gas
+line_rebuild,Suspended,1,0,0,1,,,0.29,fuel_type,Gas
+line_rebuild,Withdrawn,192,176,47,16,0.26704545454545453,26.704545454545453,0.29,fuel_type,Gas
+terminal_equipment,Active,14,14,0,0,0.0,0.0,0.29,fuel_type,Gas
+terminal_equipment,Operational,211,167,0,44,0.0,0.0,0.29,fuel_type,Gas
+terminal_equipment,Suspended,1,0,0,1,,,0.29,fuel_type,Gas
+terminal_equipment,Withdrawn,192,176,0,16,0.0,0.0,0.29,fuel_type,Gas
+transformer_substation,Active,14,14,2,0,0.14285714285714285,14.285714285714285,0.29,fuel_type,Gas
+transformer_substation,Operational,211,167,10,44,0.059880239520958084,5.9880239520958085,0.29,fuel_type,Gas
+transformer_substation,Suspended,1,0,0,1,,,0.29,fuel_type,Gas
+transformer_substation,Withdrawn,192,176,20,16,0.11363636363636363,11.363636363636363,0.29,fuel_type,Gas
+any_upgrade,Withdrawn,1,1,1,0,1.0,100.0,0.29,fuel_type,Gas+Battery
+breaker,Withdrawn,1,1,0,0,0.0,0.0,0.29,fuel_type,Gas+Battery
+line_rebuild,Withdrawn,1,1,1,0,1.0,100.0,0.29,fuel_type,Gas+Battery
+terminal_equipment,Withdrawn,1,1,0,0,0.0,0.0,0.29,fuel_type,Gas+Battery
+transformer_substation,Withdrawn,1,1,0,0,0.0,0.0,0.29,fuel_type,Gas+Battery
+any_upgrade,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Hydro
+any_upgrade,Operational,10,8,1,2,0.125,12.5,0.29,fuel_type,Hydro
+any_upgrade,Withdrawn,11,8,1,3,0.125,12.5,0.29,fuel_type,Hydro
+breaker,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Hydro
+breaker,Operational,10,8,0,2,0.0,0.0,0.29,fuel_type,Hydro
+breaker,Withdrawn,11,8,0,3,0.0,0.0,0.29,fuel_type,Hydro
+line_rebuild,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Hydro
+line_rebuild,Operational,10,8,1,2,0.125,12.5,0.29,fuel_type,Hydro
+line_rebuild,Withdrawn,11,8,1,3,0.125,12.5,0.29,fuel_type,Hydro
+terminal_equipment,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Hydro
+terminal_equipment,Operational,10,8,0,2,0.0,0.0,0.29,fuel_type,Hydro
+terminal_equipment,Withdrawn,11,8,0,3,0.0,0.0,0.29,fuel_type,Hydro
+transformer_substation,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Hydro
+transformer_substation,Operational,10,8,0,2,0.0,0.0,0.29,fuel_type,Hydro
+transformer_substation,Withdrawn,11,8,0,3,0.0,0.0,0.29,fuel_type,Hydro
+any_upgrade,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+any_upgrade,Operational,8,8,1,0,0.125,12.5,0.29,fuel_type,Nuclear
+any_upgrade,Withdrawn,7,2,1,5,0.5,50.0,0.29,fuel_type,Nuclear
+breaker,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+breaker,Operational,8,8,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+breaker,Withdrawn,7,2,0,5,0.0,0.0,0.29,fuel_type,Nuclear
+line_rebuild,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+line_rebuild,Operational,8,8,1,0,0.125,12.5,0.29,fuel_type,Nuclear
+line_rebuild,Withdrawn,7,2,1,5,0.5,50.0,0.29,fuel_type,Nuclear
+terminal_equipment,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+terminal_equipment,Operational,8,8,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+terminal_equipment,Withdrawn,7,2,0,5,0.0,0.0,0.29,fuel_type,Nuclear
+transformer_substation,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+transformer_substation,Operational,8,8,0,0,0.0,0.0,0.29,fuel_type,Nuclear
+transformer_substation,Withdrawn,7,2,0,5,0.0,0.0,0.29,fuel_type,Nuclear
+any_upgrade,Suspended,4,4,0,0,0.0,0.0,0.29,fuel_type,Offshore Wind
+any_upgrade,Withdrawn,21,18,7,3,0.3888888888888889,38.88888888888889,0.29,fuel_type,Offshore Wind
+breaker,Suspended,4,4,0,0,0.0,0.0,0.29,fuel_type,Offshore Wind
+breaker,Withdrawn,21,18,0,3,0.0,0.0,0.29,fuel_type,Offshore Wind
+line_rebuild,Suspended,4,4,0,0,0.0,0.0,0.29,fuel_type,Offshore Wind
+line_rebuild,Withdrawn,21,18,7,3,0.3888888888888889,38.88888888888889,0.29,fuel_type,Offshore Wind
+terminal_equipment,Suspended,4,4,0,0,0.0,0.0,0.29,fuel_type,Offshore Wind
+terminal_equipment,Withdrawn,21,18,0,3,0.0,0.0,0.29,fuel_type,Offshore Wind
+transformer_substation,Suspended,4,4,0,0,0.0,0.0,0.29,fuel_type,Offshore Wind
+transformer_substation,Withdrawn,21,18,1,3,0.05555555555555555,5.555555555555555,0.29,fuel_type,Offshore Wind
+any_upgrade,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Oil
+any_upgrade,Operational,14,4,0,10,0.0,0.0,0.29,fuel_type,Oil
+any_upgrade,Withdrawn,4,4,0,0,0.0,0.0,0.29,fuel_type,Oil
+breaker,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Oil
+breaker,Operational,14,4,0,10,0.0,0.0,0.29,fuel_type,Oil
+breaker,Withdrawn,4,4,0,0,0.0,0.0,0.29,fuel_type,Oil
+line_rebuild,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Oil
+line_rebuild,Operational,14,4,0,10,0.0,0.0,0.29,fuel_type,Oil
+line_rebuild,Withdrawn,4,4,0,0,0.0,0.0,0.29,fuel_type,Oil
+terminal_equipment,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Oil
+terminal_equipment,Operational,14,4,0,10,0.0,0.0,0.29,fuel_type,Oil
+terminal_equipment,Withdrawn,4,4,0,0,0.0,0.0,0.29,fuel_type,Oil
+transformer_substation,Active,1,1,0,0,0.0,0.0,0.29,fuel_type,Oil
+transformer_substation,Operational,14,4,0,10,0.0,0.0,0.29,fuel_type,Oil
+transformer_substation,Withdrawn,4,4,0,0,0.0,0.0,0.29,fuel_type,Oil
+any_upgrade,Operational,37,28,1,9,0.03571428571428571,3.571428571428571,0.29,fuel_type,Other
+any_upgrade,Withdrawn,37,27,3,10,0.1111111111111111,11.11111111111111,0.29,fuel_type,Other
+breaker,Operational,37,28,0,9,0.0,0.0,0.29,fuel_type,Other
+breaker,Withdrawn,37,27,2,10,0.07407407407407407,7.4074074074074066,0.29,fuel_type,Other
+line_rebuild,Operational,37,28,1,9,0.03571428571428571,3.571428571428571,0.29,fuel_type,Other
+line_rebuild,Withdrawn,37,27,3,10,0.1111111111111111,11.11111111111111,0.29,fuel_type,Other
+terminal_equipment,Operational,37,28,0,9,0.0,0.0,0.29,fuel_type,Other
+terminal_equipment,Withdrawn,37,27,0,10,0.0,0.0,0.29,fuel_type,Other
+transformer_substation,Operational,37,28,0,9,0.0,0.0,0.29,fuel_type,Other
+transformer_substation,Withdrawn,37,27,0,10,0.0,0.0,0.29,fuel_type,Other
+any_upgrade,Active,222,197,29,25,0.14720812182741116,14.720812182741117,0.29,fuel_type,Solar
+any_upgrade,Operational,331,286,17,45,0.05944055944055944,5.944055944055944,0.29,fuel_type,Solar
+any_upgrade,Suspended,91,67,7,24,0.1044776119402985,10.44776119402985,0.29,fuel_type,Solar
+any_upgrade,Withdrawn,913,770,118,143,0.15324675324675324,15.324675324675324,0.29,fuel_type,Solar
+breaker,Active,222,197,4,25,0.02030456852791878,2.030456852791878,0.29,fuel_type,Solar
+breaker,Operational,331,286,0,45,0.0,0.0,0.29,fuel_type,Solar
+breaker,Suspended,91,67,1,24,0.014925373134328358,1.4925373134328357,0.29,fuel_type,Solar
+breaker,Withdrawn,913,770,3,143,0.003896103896103896,0.38961038961038963,0.29,fuel_type,Solar
+line_rebuild,Active,222,197,27,25,0.13705583756345177,13.705583756345177,0.29,fuel_type,Solar
+line_rebuild,Operational,331,286,16,45,0.055944055944055944,5.594405594405594,0.29,fuel_type,Solar
+line_rebuild,Suspended,91,67,6,24,0.08955223880597014,8.955223880597014,0.29,fuel_type,Solar
+line_rebuild,Withdrawn,913,770,113,143,0.14675324675324675,14.675324675324674,0.29,fuel_type,Solar
+terminal_equipment,Active,222,197,4,25,0.02030456852791878,2.030456852791878,0.29,fuel_type,Solar
+terminal_equipment,Operational,331,286,0,45,0.0,0.0,0.29,fuel_type,Solar
+terminal_equipment,Suspended,91,67,0,24,0.0,0.0,0.29,fuel_type,Solar
+terminal_equipment,Withdrawn,913,770,0,143,0.0,0.0,0.29,fuel_type,Solar
+transformer_substation,Active,222,197,6,25,0.030456852791878174,3.0456852791878175,0.29,fuel_type,Solar
+transformer_substation,Operational,331,286,2,45,0.006993006993006993,0.6993006993006993,0.29,fuel_type,Solar
+transformer_substation,Suspended,91,67,2,24,0.029850746268656716,2.9850746268656714,0.29,fuel_type,Solar
+transformer_substation,Withdrawn,913,770,10,143,0.012987012987012988,1.2987012987012987,0.29,fuel_type,Solar
+any_upgrade,Active,25,24,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+any_upgrade,Operational,7,6,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+any_upgrade,Suspended,1,1,1,0,1.0,100.0,0.29,fuel_type,Solar+Battery
+any_upgrade,Withdrawn,101,62,24,39,0.3870967741935484,38.70967741935484,0.29,fuel_type,Solar+Battery
+breaker,Active,25,24,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+breaker,Operational,7,6,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+breaker,Suspended,1,1,0,0,0.0,0.0,0.29,fuel_type,Solar+Battery
+breaker,Withdrawn,101,62,1,39,0.016129032258064516,1.6129032258064515,0.29,fuel_type,Solar+Battery
+line_rebuild,Active,25,24,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+line_rebuild,Operational,7,6,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+line_rebuild,Suspended,1,1,1,0,1.0,100.0,0.29,fuel_type,Solar+Battery
+line_rebuild,Withdrawn,101,62,23,39,0.3709677419354839,37.096774193548384,0.29,fuel_type,Solar+Battery
+terminal_equipment,Active,25,24,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+terminal_equipment,Operational,7,6,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+terminal_equipment,Suspended,1,1,0,0,0.0,0.0,0.29,fuel_type,Solar+Battery
+terminal_equipment,Withdrawn,101,62,0,39,0.0,0.0,0.29,fuel_type,Solar+Battery
+transformer_substation,Active,25,24,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+transformer_substation,Operational,7,6,0,1,0.0,0.0,0.29,fuel_type,Solar+Battery
+transformer_substation,Suspended,1,1,0,0,0.0,0.0,0.29,fuel_type,Solar+Battery
+transformer_substation,Withdrawn,101,62,6,39,0.0967741935483871,9.67741935483871,0.29,fuel_type,Solar+Battery
+any_upgrade,Operational,1,0,0,1,,,0.29,fuel_type,Solar+Gas
+breaker,Operational,1,0,0,1,,,0.29,fuel_type,Solar+Gas
+line_rebuild,Operational,1,0,0,1,,,0.29,fuel_type,Solar+Gas
+terminal_equipment,Operational,1,0,0,1,,,0.29,fuel_type,Solar+Gas
+transformer_substation,Operational,1,0,0,1,,,0.29,fuel_type,Solar+Gas
+any_upgrade,Withdrawn,1,1,1,0,1.0,100.0,0.29,fuel_type,Solar+Gas+Battery
+breaker,Withdrawn,1,1,0,0,0.0,0.0,0.29,fuel_type,Solar+Gas+Battery
+line_rebuild,Withdrawn,1,1,1,0,1.0,100.0,0.29,fuel_type,Solar+Gas+Battery
+terminal_equipment,Withdrawn,1,1,0,0,0.0,0.0,0.29,fuel_type,Solar+Gas+Battery
+transformer_substation,Withdrawn,1,1,0,0,0.0,0.0,0.29,fuel_type,Solar+Gas+Battery
+any_upgrade,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Solar+Other
+breaker,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Solar+Other
+line_rebuild,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Solar+Other
+terminal_equipment,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Solar+Other
+transformer_substation,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Solar+Other
+any_upgrade,Active,17,15,11,2,0.7333333333333333,73.33333333333333,0.29,fuel_type,Wind
+any_upgrade,Operational,24,21,5,3,0.23809523809523808,23.809523809523807,0.29,fuel_type,Wind
+any_upgrade,Suspended,5,5,3,0,0.6,60.0,0.29,fuel_type,Wind
+any_upgrade,Withdrawn,109,94,38,15,0.40425531914893614,40.42553191489361,0.29,fuel_type,Wind
+breaker,Active,17,15,1,2,0.06666666666666667,6.666666666666667,0.29,fuel_type,Wind
+breaker,Operational,24,21,1,3,0.047619047619047616,4.761904761904762,0.29,fuel_type,Wind
+breaker,Suspended,5,5,0,0,0.0,0.0,0.29,fuel_type,Wind
+breaker,Withdrawn,109,94,2,15,0.02127659574468085,2.127659574468085,0.29,fuel_type,Wind
+line_rebuild,Active,17,15,11,2,0.7333333333333333,73.33333333333333,0.29,fuel_type,Wind
+line_rebuild,Operational,24,21,5,3,0.23809523809523808,23.809523809523807,0.29,fuel_type,Wind
+line_rebuild,Suspended,5,5,3,0,0.6,60.0,0.29,fuel_type,Wind
+line_rebuild,Withdrawn,109,94,38,15,0.40425531914893614,40.42553191489361,0.29,fuel_type,Wind
+terminal_equipment,Active,17,15,0,2,0.0,0.0,0.29,fuel_type,Wind
+terminal_equipment,Operational,24,21,0,3,0.0,0.0,0.29,fuel_type,Wind
+terminal_equipment,Suspended,5,5,0,0,0.0,0.0,0.29,fuel_type,Wind
+terminal_equipment,Withdrawn,109,94,0,15,0.0,0.0,0.29,fuel_type,Wind
+transformer_substation,Active,17,15,1,2,0.06666666666666667,6.666666666666667,0.29,fuel_type,Wind
+transformer_substation,Operational,24,21,0,3,0.0,0.0,0.29,fuel_type,Wind
+transformer_substation,Suspended,5,5,0,0,0.0,0.0,0.29,fuel_type,Wind
+transformer_substation,Withdrawn,109,94,4,15,0.0425531914893617,4.25531914893617,0.29,fuel_type,Wind
+any_upgrade,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Wind+Battery
+breaker,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Wind+Battery
+line_rebuild,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Wind+Battery
+terminal_equipment,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Wind+Battery
+transformer_substation,Withdrawn,2,2,0,0,0.0,0.0,0.29,fuel_type,Wind+Battery
+any_upgrade,Active,140,119,11,21,0.09243697478991597,9.243697478991598,0.29,size_band,0-50 MW
+any_upgrade,Operational,522,413,19,109,0.04600484261501211,4.600484261501211,0.29,size_band,0-50 MW
+any_upgrade,Suspended,60,40,3,20,0.075,7.5,0.29,size_band,0-50 MW
+any_upgrade,Withdrawn,1120,913,105,207,0.11500547645125958,11.500547645125959,0.29,size_band,0-50 MW
+breaker,Active,140,119,1,21,0.008403361344537815,0.8403361344537815,0.29,size_band,0-50 MW
+breaker,Operational,522,413,0,109,0.0,0.0,0.29,size_band,0-50 MW
+breaker,Suspended,60,40,0,20,0.0,0.0,0.29,size_band,0-50 MW
+breaker,Withdrawn,1120,913,5,207,0.00547645125958379,0.547645125958379,0.29,size_band,0-50 MW
+line_rebuild,Active,140,119,9,21,0.07563025210084033,7.563025210084033,0.29,size_band,0-50 MW
+line_rebuild,Operational,522,413,16,109,0.0387409200968523,3.87409200968523,0.29,size_band,0-50 MW
+line_rebuild,Suspended,60,40,3,20,0.075,7.5,0.29,size_band,0-50 MW
+line_rebuild,Withdrawn,1120,913,99,207,0.10843373493975904,10.843373493975903,0.29,size_band,0-50 MW
+terminal_equipment,Active,140,119,2,21,0.01680672268907563,1.680672268907563,0.29,size_band,0-50 MW
+terminal_equipment,Operational,522,413,0,109,0.0,0.0,0.29,size_band,0-50 MW
+terminal_equipment,Suspended,60,40,0,20,0.0,0.0,0.29,size_band,0-50 MW
+terminal_equipment,Withdrawn,1120,913,0,207,0.0,0.0,0.29,size_band,0-50 MW
+transformer_substation,Active,140,119,4,21,0.03361344537815126,3.361344537815126,0.29,size_band,0-50 MW
+transformer_substation,Operational,522,413,4,109,0.009685230024213076,0.9685230024213075,0.29,size_band,0-50 MW
+transformer_substation,Suspended,60,40,1,20,0.025,2.5,0.29,size_band,0-50 MW
+transformer_substation,Withdrawn,1120,913,11,207,0.012048192771084338,1.2048192771084338,0.29,size_band,0-50 MW
+any_upgrade,Active,76,71,21,5,0.29577464788732394,29.577464788732392,0.29,size_band,100-250 MW
+any_upgrade,Operational,50,45,9,5,0.2,20.0,0.29,size_band,100-250 MW
+any_upgrade,Suspended,20,16,4,4,0.25,25.0,0.29,size_band,100-250 MW
+any_upgrade,Withdrawn,139,120,51,19,0.425,42.5,0.29,size_band,100-250 MW
+breaker,Active,76,71,4,5,0.056338028169014086,5.633802816901409,0.29,size_band,100-250 MW
+breaker,Operational,50,45,0,5,0.0,0.0,0.29,size_band,100-250 MW
+breaker,Suspended,20,16,1,4,0.0625,6.25,0.29,size_band,100-250 MW
+breaker,Withdrawn,139,120,5,19,0.041666666666666664,4.166666666666666,0.29,size_band,100-250 MW
+line_rebuild,Active,76,71,19,5,0.2676056338028169,26.76056338028169,0.29,size_band,100-250 MW
+line_rebuild,Operational,50,45,9,5,0.2,20.0,0.29,size_band,100-250 MW
+line_rebuild,Suspended,20,16,3,4,0.1875,18.75,0.29,size_band,100-250 MW
+line_rebuild,Withdrawn,139,120,48,19,0.4,40.0,0.29,size_band,100-250 MW
+terminal_equipment,Active,76,71,1,5,0.014084507042253521,1.4084507042253522,0.29,size_band,100-250 MW
+terminal_equipment,Operational,50,45,0,5,0.0,0.0,0.29,size_band,100-250 MW
+terminal_equipment,Suspended,20,16,0,4,0.0,0.0,0.29,size_band,100-250 MW
+terminal_equipment,Withdrawn,139,120,0,19,0.0,0.0,0.29,size_band,100-250 MW
+transformer_substation,Active,76,71,3,5,0.04225352112676056,4.225352112676056,0.29,size_band,100-250 MW
+transformer_substation,Operational,50,45,1,5,0.022222222222222223,2.2222222222222223,0.29,size_band,100-250 MW
+transformer_substation,Suspended,20,16,0,4,0.0,0.0,0.29,size_band,100-250 MW
+transformer_substation,Withdrawn,139,120,9,19,0.075,7.5,0.29,size_band,100-250 MW
+any_upgrade,Active,15,13,3,2,0.23076923076923078,23.076923076923077,0.29,size_band,250-500 MW
+any_upgrade,Operational,12,12,5,0,0.4166666666666667,41.66666666666667,0.29,size_band,250-500 MW
+any_upgrade,Suspended,1,1,0,0,0.0,0.0,0.29,size_band,250-500 MW
+any_upgrade,Withdrawn,58,53,21,5,0.39622641509433965,39.62264150943396,0.29,size_band,250-500 MW
+breaker,Active,15,13,1,2,0.07692307692307693,7.6923076923076925,0.29,size_band,250-500 MW
+breaker,Operational,12,12,1,0,0.08333333333333333,8.333333333333332,0.29,size_band,250-500 MW
+breaker,Suspended,1,1,0,0,0.0,0.0,0.29,size_band,250-500 MW
+breaker,Withdrawn,58,53,1,5,0.018867924528301886,1.8867924528301887,0.29,size_band,250-500 MW
+line_rebuild,Active,15,13,3,2,0.23076923076923078,23.076923076923077,0.29,size_band,250-500 MW
+line_rebuild,Operational,12,12,4,0,0.3333333333333333,33.33333333333333,0.29,size_band,250-500 MW
+line_rebuild,Suspended,1,1,0,0,0.0,0.0,0.29,size_band,250-500 MW
+line_rebuild,Withdrawn,58,53,20,5,0.37735849056603776,37.735849056603776,0.29,size_band,250-500 MW
+terminal_equipment,Active,15,13,0,2,0.0,0.0,0.29,size_band,250-500 MW
+terminal_equipment,Operational,12,12,0,0,0.0,0.0,0.29,size_band,250-500 MW
+terminal_equipment,Suspended,1,1,0,0,0.0,0.0,0.29,size_band,250-500 MW
+terminal_equipment,Withdrawn,58,53,0,5,0.0,0.0,0.29,size_band,250-500 MW
+transformer_substation,Active,15,13,0,2,0.0,0.0,0.29,size_band,250-500 MW
+transformer_substation,Operational,12,12,1,0,0.08333333333333333,8.333333333333332,0.29,size_band,250-500 MW
+transformer_substation,Suspended,1,1,0,0,0.0,0.0,0.29,size_band,250-500 MW
+transformer_substation,Withdrawn,58,53,6,5,0.11320754716981132,11.320754716981133,0.29,size_band,250-500 MW
+any_upgrade,Active,77,70,10,7,0.14285714285714285,14.285714285714285,0.29,size_band,50-100 MW
+any_upgrade,Operational,85,76,17,9,0.2236842105263158,22.36842105263158,0.29,size_band,50-100 MW
+any_upgrade,Suspended,30,27,5,3,0.18518518518518517,18.51851851851852,0.29,size_band,50-100 MW
+any_upgrade,Withdrawn,196,166,69,30,0.41566265060240964,41.566265060240966,0.29,size_band,50-100 MW
+breaker,Active,77,70,1,7,0.014285714285714285,1.4285714285714286,0.29,size_band,50-100 MW
+breaker,Operational,85,76,1,9,0.013157894736842105,1.3157894736842104,0.29,size_band,50-100 MW
+breaker,Suspended,30,27,0,3,0.0,0.0,0.29,size_band,50-100 MW
+breaker,Withdrawn,196,166,3,30,0.018072289156626505,1.8072289156626504,0.29,size_band,50-100 MW
+line_rebuild,Active,77,70,10,7,0.14285714285714285,14.285714285714285,0.29,size_band,50-100 MW
+line_rebuild,Operational,85,76,17,9,0.2236842105263158,22.36842105263158,0.29,size_band,50-100 MW
+line_rebuild,Suspended,30,27,5,3,0.18518518518518517,18.51851851851852,0.29,size_band,50-100 MW
+line_rebuild,Withdrawn,196,166,67,30,0.4036144578313253,40.36144578313253,0.29,size_band,50-100 MW
+terminal_equipment,Active,77,70,1,7,0.014285714285714285,1.4285714285714286,0.29,size_band,50-100 MW
+terminal_equipment,Operational,85,76,0,9,0.0,0.0,0.29,size_band,50-100 MW
+terminal_equipment,Suspended,30,27,0,3,0.0,0.0,0.29,size_band,50-100 MW
+terminal_equipment,Withdrawn,196,166,0,30,0.0,0.0,0.29,size_band,50-100 MW
+transformer_substation,Active,77,70,0,7,0.0,0.0,0.29,size_band,50-100 MW
+transformer_substation,Operational,85,76,4,9,0.05263157894736842,5.263157894736842,0.29,size_band,50-100 MW
+transformer_substation,Suspended,30,27,1,3,0.037037037037037035,3.7037037037037033,0.29,size_band,50-100 MW
+transformer_substation,Withdrawn,196,166,11,30,0.06626506024096386,6.626506024096386,0.29,size_band,50-100 MW
+any_upgrade,Active,7,7,3,0,0.42857142857142855,42.857142857142854,0.29,size_band,500+ MW
+any_upgrade,Operational,28,21,7,7,0.3333333333333333,33.33333333333333,0.29,size_band,500+ MW
+any_upgrade,Suspended,2,1,0,1,0.0,0.0,0.29,size_band,500+ MW
+any_upgrade,Withdrawn,62,58,28,4,0.4827586206896552,48.275862068965516,0.29,size_band,500+ MW
+breaker,Active,7,7,1,0,0.14285714285714285,14.285714285714285,0.29,size_band,500+ MW
+breaker,Operational,28,21,4,7,0.19047619047619047,19.047619047619047,0.29,size_band,500+ MW
+breaker,Suspended,2,1,0,1,0.0,0.0,0.29,size_band,500+ MW
+breaker,Withdrawn,62,58,3,4,0.05172413793103448,5.172413793103448,0.29,size_band,500+ MW
+line_rebuild,Active,7,7,3,0,0.42857142857142855,42.857142857142854,0.29,size_band,500+ MW
+line_rebuild,Operational,28,21,5,7,0.23809523809523808,23.809523809523807,0.29,size_band,500+ MW
+line_rebuild,Suspended,2,1,0,1,0.0,0.0,0.29,size_band,500+ MW
+line_rebuild,Withdrawn,62,58,26,4,0.4482758620689655,44.827586206896555,0.29,size_band,500+ MW
+terminal_equipment,Active,7,7,0,0,0.0,0.0,0.29,size_band,500+ MW
+terminal_equipment,Operational,28,21,0,7,0.0,0.0,0.29,size_band,500+ MW
+terminal_equipment,Suspended,2,1,0,1,0.0,0.0,0.29,size_band,500+ MW
+terminal_equipment,Withdrawn,62,58,0,4,0.0,0.0,0.29,size_band,500+ MW
+transformer_substation,Active,7,7,2,0,0.2857142857142857,28.57142857142857,0.29,size_band,500+ MW
+transformer_substation,Operational,28,21,2,7,0.09523809523809523,9.523809523809524,0.29,size_band,500+ MW
+transformer_substation,Suspended,2,1,0,1,0.0,0.0,0.29,size_band,500+ MW
+transformer_substation,Withdrawn,62,58,10,4,0.1724137931034483,17.24137931034483,0.29,size_band,500+ MW
+any_upgrade,Active,1,1,1,0,1.0,100.0,0.29,queue_cohort,2010-2014
+any_upgrade,Operational,301,266,30,35,0.11278195488721804,11.278195488721805,0.29,queue_cohort,2010-2014
+any_upgrade,Withdrawn,550,496,74,54,0.14919354838709678,14.919354838709678,0.29,queue_cohort,2010-2014
+breaker,Active,1,1,0,0,0.0,0.0,0.29,queue_cohort,2010-2014
+breaker,Operational,301,266,6,35,0.022556390977443608,2.2556390977443606,0.29,queue_cohort,2010-2014
+breaker,Withdrawn,550,496,7,54,0.014112903225806451,1.411290322580645,0.29,queue_cohort,2010-2014
+line_rebuild,Active,1,1,1,0,1.0,100.0,0.29,queue_cohort,2010-2014
+line_rebuild,Operational,301,266,28,35,0.10526315789473684,10.526315789473683,0.29,queue_cohort,2010-2014
+line_rebuild,Withdrawn,550,496,70,54,0.14112903225806453,14.112903225806454,0.29,queue_cohort,2010-2014
+terminal_equipment,Active,1,1,0,0,0.0,0.0,0.29,queue_cohort,2010-2014
+terminal_equipment,Operational,301,266,0,35,0.0,0.0,0.29,queue_cohort,2010-2014
+terminal_equipment,Withdrawn,550,496,0,54,0.0,0.0,0.29,queue_cohort,2010-2014
+transformer_substation,Active,1,1,0,0,0.0,0.0,0.29,queue_cohort,2010-2014
+transformer_substation,Operational,301,266,7,35,0.02631578947368421,2.631578947368421,0.29,queue_cohort,2010-2014
+transformer_substation,Withdrawn,550,496,19,54,0.038306451612903226,3.8306451612903225,0.29,queue_cohort,2010-2014
+any_upgrade,Active,206,177,37,29,0.20903954802259886,20.903954802259886,0.29,queue_cohort,2015-2019
+any_upgrade,Operational,368,287,27,81,0.09407665505226481,9.40766550522648,0.29,queue_cohort,2015-2019
+any_upgrade,Suspended,98,76,12,22,0.15789473684210525,15.789473684210526,0.29,queue_cohort,2015-2019
+any_upgrade,Withdrawn,701,585,123,116,0.21025641025641026,21.025641025641026,0.29,queue_cohort,2015-2019
+breaker,Active,206,177,6,29,0.03389830508474576,3.389830508474576,0.29,queue_cohort,2015-2019
+breaker,Operational,368,287,0,81,0.0,0.0,0.29,queue_cohort,2015-2019
+breaker,Suspended,98,76,1,22,0.013157894736842105,1.3157894736842104,0.29,queue_cohort,2015-2019
+breaker,Withdrawn,701,585,6,116,0.010256410256410256,1.0256410256410255,0.29,queue_cohort,2015-2019
+line_rebuild,Active,206,177,35,29,0.1977401129943503,19.774011299435028,0.29,queue_cohort,2015-2019
+line_rebuild,Operational,368,287,23,81,0.08013937282229965,8.013937282229964,0.29,queue_cohort,2015-2019
+line_rebuild,Suspended,98,76,11,22,0.14473684210526316,14.473684210526317,0.29,queue_cohort,2015-2019
+line_rebuild,Withdrawn,701,585,117,116,0.2,20.0,0.29,queue_cohort,2015-2019
+terminal_equipment,Active,206,177,4,29,0.022598870056497175,2.2598870056497176,0.29,queue_cohort,2015-2019
+terminal_equipment,Operational,368,287,0,81,0.0,0.0,0.29,queue_cohort,2015-2019
+terminal_equipment,Suspended,98,76,0,22,0.0,0.0,0.29,queue_cohort,2015-2019
+terminal_equipment,Withdrawn,701,585,0,116,0.0,0.0,0.29,queue_cohort,2015-2019
+transformer_substation,Active,206,177,7,29,0.03954802259887006,3.954802259887006,0.29,queue_cohort,2015-2019
+transformer_substation,Operational,368,287,5,81,0.017421602787456445,1.7421602787456445,0.29,queue_cohort,2015-2019
+transformer_substation,Suspended,98,76,2,22,0.02631578947368421,2.631578947368421,0.29,queue_cohort,2015-2019
+transformer_substation,Withdrawn,701,585,21,116,0.035897435897435895,3.5897435897435894,0.29,queue_cohort,2015-2019
+any_upgrade,Active,108,102,10,6,0.09803921568627451,9.803921568627452,0.29,queue_cohort,2020-2024
+any_upgrade,Operational,28,14,0,14,0.0,0.0,0.29,queue_cohort,2020-2024
+any_upgrade,Suspended,15,9,0,6,0.0,0.0,0.29,queue_cohort,2020-2024
+any_upgrade,Withdrawn,324,229,77,95,0.33624454148471616,33.624454148471614,0.29,queue_cohort,2020-2024
+breaker,Active,108,102,2,6,0.0196078431372549,1.9607843137254901,0.29,queue_cohort,2020-2024
+breaker,Operational,28,14,0,14,0.0,0.0,0.29,queue_cohort,2020-2024
+breaker,Suspended,15,9,0,6,0.0,0.0,0.29,queue_cohort,2020-2024
+breaker,Withdrawn,324,229,4,95,0.017467248908296942,1.7467248908296942,0.29,queue_cohort,2020-2024
+line_rebuild,Active,108,102,8,6,0.0784313725490196,7.8431372549019605,0.29,queue_cohort,2020-2024
+line_rebuild,Operational,28,14,0,14,0.0,0.0,0.29,queue_cohort,2020-2024
+line_rebuild,Suspended,15,9,0,6,0.0,0.0,0.29,queue_cohort,2020-2024
+line_rebuild,Withdrawn,324,229,73,95,0.31877729257641924,31.877729257641924,0.29,queue_cohort,2020-2024
+terminal_equipment,Active,108,102,0,6,0.0,0.0,0.29,queue_cohort,2020-2024
+terminal_equipment,Operational,28,14,0,14,0.0,0.0,0.29,queue_cohort,2020-2024
+terminal_equipment,Suspended,15,9,0,6,0.0,0.0,0.29,queue_cohort,2020-2024
+terminal_equipment,Withdrawn,324,229,0,95,0.0,0.0,0.29,queue_cohort,2020-2024
+transformer_substation,Active,108,102,2,6,0.0196078431372549,1.9607843137254901,0.29,queue_cohort,2020-2024
+transformer_substation,Operational,28,14,0,14,0.0,0.0,0.29,queue_cohort,2020-2024
+transformer_substation,Suspended,15,9,0,6,0.0,0.0,0.29,queue_cohort,2020-2024
+transformer_substation,Withdrawn,324,229,7,95,0.03056768558951965,3.056768558951965,0.29,queue_cohort,2020-2024

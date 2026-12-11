@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    #vis.vega-embed {
+      width: 100%;
+      display: flex;
+    }
+
+    #vis.vega-embed details,
+    #vis.vega-embed details summary {
+      position: relative;
+    }
+  </style>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/vega@6"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/vega-lite@6.4.1"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/vega-embed@7"></script>
+</head>
+<body>
+  <div id="vis"></div>
+  <script>
+    (function(vegaEmbed) {
+      var spec = {"config": {"view": {"continuousWidth": 300, "continuousHeight": 300}}, "layer": [{"mark": {"type": "bar", "color": "#2563EB"}, "encoding": {"tooltip": [{"field": "group_label", "title": "Group", "type": "nominal"}, {"field": "finished_projects", "title": "Finished projects", "type": "quantitative"}, {"field": "withdrawn", "title": "Withdrawn", "type": "quantitative"}, {"field": "withdrawal_pct", "format": ".1f", "title": "Withdrawal Rate (%)", "type": "quantitative"}], "x": {"field": "withdrawal_pct", "scale": {"domain": [0, 100]}, "title": "Withdrawal Rate (%)", "type": "quantitative"}, "y": {"axis": {"labelLimit": 400}, "field": "group_label", "sort": ["Pays a share of an upgrade an earlier project caused", "Lists any upgrade (caused or share)", "Caused an upgrade itself", "All projects with a report", "No upgrades at all"], "title": null, "type": "nominal"}}, "title": {"text": "Withdrawal Rate by What the Study Report Says", "subtitle": "Finished projects (withdrawn or operational)"}}, {"mark": {"type": "text", "align": "left", "dx": 4}, "encoding": {"text": {"field": "label", "type": "nominal"}, "tooltip": [{"field": "group_label", "title": "Group", "type": "nominal"}, {"field": "finished_projects", "title": "Finished projects", "type": "quantitative"}, {"field": "withdrawn", "title": "Withdrawn", "type": "quantitative"}, {"field": "withdrawal_pct", "format": ".1f", "title": "Withdrawal Rate (%)", "type": "quantitative"}], "x": {"field": "withdrawal_pct", "scale": {"domain": [0, 100]}, "title": "Withdrawal Rate (%)", "type": "quantitative"}, "y": {"axis": {"labelLimit": 400}, "field": "group_label", "sort": ["Pays a share of an upgrade an earlier project caused", "Lists any upgrade (caused or share)", "Caused an upgrade itself", "All projects with a report", "No upgrades at all"], "title": null, "type": "nominal"}}, "title": {"text": "Withdrawal Rate by What the Study Report Says", "subtitle": "Finished projects (withdrawn or operational)"}}], "data": {"name": "data-e84d77b000a6041c16fb165a638714af"}, "width": 420, "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json", "datasets": {"data-e84d77b000a6041c16fb165a638714af": [{"group": "share", "group_label": "Pays a share of an upgrade an earlier project caused", "finished_projects": 141, "withdrawn": 128, "operational": 13, "withdrawal_pct": 90.78014184397163, "label": "91% of 141"}, {"group": "any_upgrade", "group_label": "Lists any upgrade (caused or share)", "finished_projects": 371, "withdrawn": 293, "operational": 78, "withdrawal_pct": 78.97574123989219, "label": "79% of 371"}, {"group": "caused", "group_label": "Caused an upgrade itself", "finished_projects": 284, "withdrawn": 213, "operational": 71, "withdrawal_pct": 75.0, "label": "75% of 284"}, {"group": "all", "group_label": "All projects with a report", "finished_projects": 2272, "withdrawn": 1575, "operational": 697, "withdrawal_pct": 69.32218309859155, "label": "69% of 2,272"}, {"group": "no_upgrades", "group_label": "No upgrades at all", "finished_projects": 1501, "withdrawn": 1003, "operational": 498, "withdrawal_pct": 66.82211858760826, "label": "67% of 1,501"}]}};
+      var embedOpt = {"mode": "vega-lite"};
+
+      function showError(el, error){
+          el.innerHTML = ('<div style="color:red;">'
+                          + '<p>JavaScript Error: ' + error.message + '</p>'
+                          + "<p>This usually means there's a typo in your chart specification. "
+                          + "See the javascript console for the full traceback.</p>"
+                          + '</div>');
+          throw error;
+      }
+      const el = document.getElementById('vis');
+      vegaEmbed("#vis", spec, embedOpt)
+        .catch(error => showError(el, error));
+    })(vegaEmbed);
+
+  </script>
+</body>
+</html>
