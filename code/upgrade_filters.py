@@ -2,18 +2,14 @@
 
 import re
 
-
 TEMPLATE_NOTE = re.compile(
     r"\bupgrades?\s+required\s+"
     r"(?:for\s+mitigating|to\s+mitigate)\s+"
     r"reliability\s+criteria\s+violations?",
-    re.IGNORECASE
+    re.IGNORECASE,
 )
 
-FLOWGATES_HEADING = re.compile(
-    r"\bflowgates?\s+addressed\b",
-    re.IGNORECASE
-)
+FLOWGATES_HEADING = re.compile(r"\bflowgates?\s+addressed\b", re.IGNORECASE)
 
 NO_UPGRADES = re.compile(
     r"\b(?:no\s+(?:system\s+|network\s+)?"
@@ -22,7 +18,7 @@ NO_UPGRADES = re.compile(
     r"|there\s+(?:are|is)\s+no\s+"
     r"(?:system\s+|network\s+)?"
     r"(?:upgrades?|reinforcements?))\b",
-    re.IGNORECASE
+    re.IGNORECASE,
 )
 
 

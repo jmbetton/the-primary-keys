@@ -82,7 +82,9 @@ def read_projects(csv_path=CSV_PATH):
     """Read the CSV and return the cleaned PJM rows as a list of dicts."""
     # The file starts with a byte-order mark; utf-8-sig removes it from "q_id".
     with open(csv_path, encoding="utf-8-sig", newline="") as file:
-        return [clean_row(row) for row in csv.DictReader(file) if row["entity"] == ENTITY]
+        return [
+            clean_row(row) for row in csv.DictReader(file) if row["entity"] == ENTITY
+        ]
 
 
 def load_projects(connection, projects):

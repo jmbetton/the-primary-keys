@@ -149,7 +149,9 @@ def get_storage():
     """Return the storage chosen by REPORTS_LOCATION (created once per run)."""
     location = os.getenv("REPORTS_LOCATION")
     if not location:
-        raise RuntimeError("Set REPORTS_LOCATION in .env (a folder or gs://bucket/path)")
+        raise RuntimeError(
+            "Set REPORTS_LOCATION in .env (a folder or gs://bucket/path)"
+        )
     if location.startswith("gs://"):
         return BucketStorage(location)
     return LocalStorage(location)
