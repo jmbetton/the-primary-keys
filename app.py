@@ -1,21 +1,31 @@
 import html
 import sys
 from pathlib import Path
+from statistics import mean, median
 
+import altair as alt
+import pandas as pd
 import streamlit as st
 
 # Allow imports from the code folder.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "code"))
 
 from db import get_connection
-from search_queries import (
-    exact_project_lookup,
-    semantic_search,
-    get_report_details,
-    get_filter_options,
-)
 from embed_chunks import embed_query, embed_texts, QUERY_TASK
+from search_queries import (
+    aggregate_project_scores,
+    calculate_cutoff_sensitivity,
+    exact_project_lookup,
+    get_corpus_denominators,
+    get_filter_options,
+    get_reinforcement_findings,
+    get_report_details,
+    score_upgrade_corpus,
+    search_upgrade_category,
+    semantic_search,
+)
 from similar_reports import get_similar_reports
+from upgrade_queries import UPGRADE_CATEGORIES
 
 st.set_page_config(page_title="PJM Report Explorer", layout="wide")
 
@@ -271,7 +281,6 @@ elif "search_results" in st.session_state:
 
 
 # Network reinforcement findings.
-from search_queries import get_reinforcement_findings
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -304,7 +313,6 @@ if st.button("Generate Findings"):
 findings = st.session_state.get("reinforcement_findings", [])
 
 if findings:
-    import pandas as pd
 
     st.metric("Total Projects Analyzed", len(findings))
 
@@ -326,7 +334,6 @@ if findings:
 
         with column:
             st.subheader(title)
-            import altair as alt
 
             chart = (
                 alt.Chart(chart_data.reset_index())
@@ -351,8 +358,6 @@ elif "reinforcement_findings" in st.session_state:
 
 
 # Network upgrade category search.
-from upgrade_queries import UPGRADE_CATEGORIES
-from search_queries import search_upgrade_category
 
 
 @st.cache_data(show_spinner=False)
@@ -471,8 +476,6 @@ if category_results:
         "Unflagged results are not confirmed upgrade requirements."
     )
 
-    import pandas as pd
-
     category_chart = pd.DataFrame(
         [
             {
@@ -539,12 +542,6 @@ elif "category_results" in st.session_state:
 
 
 # Corpus-wide upgrade research analysis.
-from search_queries import (
-    score_upgrade_corpus,
-    aggregate_project_scores,
-    get_corpus_denominators,
-    calculate_cutoff_sensitivity,
-)
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -742,8 +739,6 @@ if corpus_analysis is not None:
 
         if corpus_results:
 
-            from statistics import mean, median
-
             scores = [float(result["similarity"]) for result in corpus_results]
 
             flagged_observations = sum(
@@ -814,8 +809,6 @@ if corpus_analysis is not None:
             st.warning("Select at least one similarity cutoff.")
 
         elif corpus_results:
-
-            import pandas as pd
 
             sensitivity_results = calculate_cutoff_sensitivity(
                 corpus_results, cutoffs=selected_cutoffs
@@ -950,8 +943,6 @@ if corpus_analysis is not None:
         )
 
         if corpus_results:
-
-            import pandas as pd
 
             export_cutoff = st.slider(
                 "Minimum Similarity for Export",
