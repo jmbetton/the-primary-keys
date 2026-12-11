@@ -9,8 +9,8 @@ Run from the repository root:
 import argparse
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
-import plotly.express as px
 import numpy as np
 
 from psycopg.rows import dict_row
@@ -28,6 +28,7 @@ from upgrade_queries import (
     UPGRADE_CATEGORIES,
     MIN_SEARCH_WORDS,
     REINFORCEMENT_HEADING_PATTERN,
+    reinforcement_status,
 )
 
 
@@ -744,33 +745,42 @@ def create_charts(
         chart_data["untagged_total"],
     )
 
-    fig1 = px.bar(
-        chart_data,
-        x="category_label",
-        y="withdrawal_pct",
-        color="classification",
-        barmode="group",
-        hover_data=["group_projects"],
-        category_orders={
-            "category_label": list(CATEGORY_LABELS.values())
-        },
-        color_discrete_map={
-            "Tagged": "#D97706",
-            "Untagged": "#2563EB",
-        },
-        title="Withdrawal Rates by Upgrade Classification",
-        labels={
-            "category_label": "Upgrade Category",
-            "withdrawal_pct": "Withdrawal Rate (%)",
-            "classification": "Embedding Classification",
-            "group_projects": "Projects in Group",
-        },
-        template="plotly_white",
+    fig1 = (
+        alt.Chart(
+            chart_data,
+            title="Withdrawal Rates by Upgrade Classification",
+        )
+        .mark_bar()
+        .encode(
+            x=alt.X(
+                "category_label:N",
+                title="Upgrade Category",
+                sort=list(CATEGORY_LABELS.values()),
+            ),
+            y=alt.Y(
+                "withdrawal_pct:Q",
+                title="Withdrawal Rate (%)",
+                scale=alt.Scale(domain=[0, 100]),
+            ),
+            color=alt.Color(
+                "classification:N",
+                title="Embedding Classification",
+                scale=alt.Scale(
+                    domain=["Tagged", "Untagged"],
+                    range=["#D97706", "#2563EB"],
+                ),
+            ),
+            xOffset="classification:N",
+            tooltip=[
+                alt.Tooltip("category_label:N", title="Upgrade Category"),
+                alt.Tooltip("classification:N", title="Embedding Classification"),
+                alt.Tooltip("withdrawal_pct:Q", title="Withdrawal Rate (%)"),
+                alt.Tooltip("group_projects:Q", title="Projects in Group"),
+            ],
+        )
     )
 
-    fig1.update_yaxes(range=[0, 100])
-
-    fig1.write_html(
+    fig1.save(
         str(output_dir / "withdrawal_rates.html")
     )
 
@@ -785,40 +795,72 @@ def create_charts(
         sensitivity_comparison.sort_values("threshold")
     )
 
-    fig2 = px.line(
-        sensitivity_comparison,
-        x="threshold",
-        y="difference_pp",
-        color="category_label",
-        markers=True,
-        hover_data=[
-            "tagged_withdrawal_pct",
-            "untagged_withdrawal_pct",
-            "tagged_total",
-            "untagged_total",
-        ],
+    difference_lines = (
+        alt.Chart(sensitivity_comparison)
+        .mark_line(point=True)
+        .encode(
+            x=alt.X(
+                "threshold:Q",
+                title="Cosine Distance Threshold",
+                scale=alt.Scale(zero=False),
+            ),
+            y=alt.Y(
+                "difference_pp:Q",
+                title="Withdrawal Rate Difference (pp)",
+            ),
+            color=alt.Color("category_label:N", title="Upgrade Category"),
+            tooltip=[
+                alt.Tooltip("category_label:N", title="Upgrade Category"),
+                alt.Tooltip("threshold:Q", title="Cosine Distance Threshold"),
+                alt.Tooltip(
+                    "difference_pp:Q",
+                    title="Withdrawal Rate Difference (pp)",
+                ),
+                "tagged_withdrawal_pct:Q",
+                "untagged_withdrawal_pct:Q",
+                "tagged_total:Q",
+                "untagged_total:Q",
+            ],
+        )
+    )
+
+    zero_line = (
+        alt.Chart(pd.DataFrame({"y": [0]}))
+        .mark_rule(color="gray", strokeDash=[6, 4])
+        .encode(y="y:Q")
+    )
+
+    selected = pd.DataFrame({
+        "threshold": [float(overall["threshold"].iloc[0])],
+        "label": ["Selected threshold"],
+    })
+
+    selected_line = (
+        alt.Chart(selected)
+        .mark_rule(strokeDash=[2, 2])
+        .encode(x="threshold:Q")
+    )
+
+    selected_label = (
+        alt.Chart(selected)
+        .mark_text(align="left", dx=4, dy=-4, baseline="bottom")
+        .encode(
+            x="threshold:Q",
+            y=alt.value(0),
+            text="label:N",
+        )
+    )
+
+    fig2 = (
+        difference_lines
+        + zero_line
+        + selected_line
+        + selected_label
+    ).properties(
         title="Withdrawal Rate Differences Across Distance Thresholds",
-        labels={
-            "threshold": "Cosine Distance Threshold",
-            "difference_pp": "Withdrawal Rate Difference (pp)",
-            "category_label": "Upgrade Category",
-        },
-        template="plotly_white",
     )
 
-    fig2.add_hline(
-        y=0,
-        line_dash="dash",
-        line_color="gray",
-    )
-
-    fig2.add_vline(
-        x=float(overall["threshold"].iloc[0]),
-        line_dash="dot",
-        annotation_text="Selected threshold",
-    )
-
-    fig2.write_html(
+    fig2.save(
         str(output_dir / "threshold_sensitivity.html")
     )
 
@@ -833,39 +875,49 @@ def create_charts(
 
         validation = validation.sort_values("threshold")
 
-        fig3 = px.line(
-            validation,
-            x="threshold",
-            y="tagged_pct",
-            color="rule_based_status",
-            facet_col="category_label",
-            facet_col_wrap=2,
-            markers=True,
-            hover_data=[
-                "total_projects",
-                "scored_projects",
-                "tagged_projects",
-                "unscored_projects",
-            ],
-            color_discrete_map={
-                "Upgrades": "#16A34A",
-                "No upgrades": "#D97706",
-                "Unclear": "#64748B",
-            },
-            title="Embedding Tags vs. Rule-Based Reinforcement Findings",
-            labels={
-                "threshold": "Cosine Distance Threshold",
-                "tagged_pct": "Tagged Projects (%)",
-                "rule_based_status": "Rule-Based Status",
-                "category_label": "Upgrade Category",
-            },
-            template="plotly_white",
+        fig3 = (
+            alt.Chart(validation)
+            .mark_line(point=True)
+            .encode(
+                x=alt.X(
+                    "threshold:Q",
+                    title="Cosine Distance Threshold",
+                    scale=alt.Scale(zero=False),
+                ),
+                y=alt.Y(
+                    "tagged_pct:Q",
+                    title="Tagged Projects (%)",
+                    scale=alt.Scale(domain=[0, 100]),
+                ),
+                color=alt.Color(
+                    "rule_based_status:N",
+                    title="Rule-Based Status",
+                    scale=alt.Scale(
+                        domain=["Upgrades", "No upgrades", "Unclear"],
+                        range=["#16A34A", "#D97706", "#64748B"],
+                    ),
+                ),
+                tooltip=[
+                    alt.Tooltip("rule_based_status:N", title="Rule-Based Status"),
+                    alt.Tooltip("threshold:Q", title="Cosine Distance Threshold"),
+                    alt.Tooltip("tagged_pct:Q", title="Tagged Projects (%)"),
+                    "total_projects:Q",
+                    "scored_projects:Q",
+                    "tagged_projects:Q",
+                    "unscored_projects:Q",
+                ],
+            )
+            .properties(width=320, height=220)
+            .facet(
+                facet=alt.Facet("category_label:N", title="Upgrade Category"),
+                columns=2,
+            )
+            .properties(
+                title="Embedding Tags vs. Rule-Based Reinforcement Findings",
+            )
         )
 
-        fig3.update_yaxes(range=[0, 100])
-        fig3.update_layout(height=950)
-
-        fig3.write_html(
+        fig3.save(
             str(output_dir / "rule_based_validation.html")
         )
 
