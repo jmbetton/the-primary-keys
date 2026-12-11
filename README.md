@@ -44,7 +44,170 @@ Our project turns thousands of PDF engineering reports into a searchable databas
 The first full run was done locally. After that, the database and dashboard run on **Google Cloud** (Cloud SQL and Cloud Run), and scheduled jobs check PJM's site for new or revised reports and process only those.
 
 ## Dashboard/Findings
+## Dashboard/Findings
 
+### Dashboard Overview
+
+We built an interactive Streamlit dashboard that allows users to explore PJM System Impact Study reports, identify network upgrade requirements, and investigate relationships between infrastructure requirements and project outcomes. The dashboard combines structured project data from LBNL with engineering information extracted from PJM reports.
+
+Rather than manually reviewing thousands of engineering reports, users can search for specific infrastructure requirements, filter projects by their characteristics, and examine PJM's original engineering findings and estimated upgrade costs.
+
+### Dashboard Features
+
+| Feature | Description |
+|---|---|
+| Semantic Report Search | Searches engineering reports based on meaning rather than exact keywords. |
+| Exact Project Lookup | Retrieves reports associated with a specific PJM queue identifier. |
+| Project Filters | Filters projects by fuel type, project status, and queue identifier. |
+| Report Review | Displays the full report and relevant engineering passages. |
+| Similar Reports | Identifies reports containing similar engineering information. |
+| Network Upgrade Findings | Summarizes projects causing network upgrades or sharing upgrade costs. |
+| Network Upgrade Category Search | Searches for specific categories of transmission infrastructure upgrades. |
+| Corpus-Wide Upgrade Analysis | Examines upgrade classifications, similarity scores, and classification threshold sensitivity across the research population. |
+
+### User Manual
+
+The dashboard is designed for researchers, analysts, energy developers, and other users interested in exploring interconnection projects without requiring programming or SQL experience.
+
+#### 1. Semantic Report Search
+
+Enter an engineering description into the search bar and click **Search Reports**. The dashboard converts the query into a vector embedding and retrieves relevant passages based on their semantic similarity.
+
+For the best results, users should phrase their queries as engineering recommendations that would appear in an actual PJM System Impact Study rather than asking broad questions.
+
+| Less Effective Query | Recommended Query |
+|---|---|
+| Does this project need transmission upgrades? | Rebuild the transmission line to relieve thermal overload. |
+| Does this project need a new transformer? | Replace the existing transformer with a higher rated transformer. |
+| Are there circuit breaker problems? | Replace overdutied circuit breakers with higher interrupting ratings. |
+| Does this project need equipment upgrades? | Replace the line relays and upgrade the relay settings. |
+| How expensive are the upgrades? | Estimated cost of required network reinforcements. |
+| Does the developer share upgrade costs? | The project is responsible for a portion of the network reinforcement costs. |
+
+Users should focus on one engineering requirement per query and verify the retrieved information against PJM's original report.
+
+#### 2. Exact Project Lookup
+
+To locate a specific project, enter its PJM queue identifier, such as `AD2-038`, and click **Find Project**. Users can then review the associated System Impact Study report, if available.
+
+#### 3. Project Filters
+
+The sidebar allows users to narrow their search by fuel type, project status, and queue identifier.
+
+For example, to investigate transmission upgrades associated with withdrawn solar projects:
+
+1. Select Solar under fuel type.
+2. Select Withdrawn under project status.
+3. Search for "Reconductor the transmission line with higher capacity conductor."
+4. Review the returned reports and engineering passages.
+
+Project characteristics should be specified through the filters rather than included in the semantic search query because these characteristics are stored in the structured dataset and may not appear consistently in the engineering reports.
+
+#### 4. Report Review and Similar Reports
+
+Open a search result to examine the full report, matched passage, and similar reports. Users can investigate PJM's recommended network upgrades, the engineering reasons behind those upgrades, original estimated costs, and project-specific cost responsibilities.
+
+The Similar Reports feature allows users to identify other projects facing comparable engineering requirements or transmission constraints, even when their reports use different terminology.
+
+The dashboard retrieves existing engineering recommendations rather than generating new recommendations or independently estimating construction costs.
+
+#### 5. Network Upgrade Findings
+
+Click **Generate Findings** to examine two types of engineering findings:
+
+- **Projects causing network upgrades:** Projects whose proposed interconnection creates a need for new transmission network reinforcements.
+- **Projects sharing upgrade costs:** Projects responsible for a portion of the cost of previously identified network reinforcements.
+
+The dashboard summarizes these findings using Yes, No, and Unclear classifications. An Unclear classification indicates that additional manual review may be necessary.
+
+#### 6. Network Upgrade Category Search
+
+Users can search predefined engineering categories without writing their own queries.
+
+| Upgrade Category | Description |
+|---|---|
+| Transmission Line Rebuild | Rebuilding or reconductoring transmission lines to address capacity constraints. |
+| Transformer and Substation | Replacing transformers, installing additional transformers, or constructing substations. |
+| Circuit Breaker | Replacing or installing circuit breakers to address equipment limitations. |
+| Terminal Equipment | Upgrading relays, wave traps, switches, line leads, and other terminal equipment. |
+
+Select an upgrade category, adjust the minimum similarity score and number of results, and click **Search Upgrade Category**.
+
+Category searches are restricted to System Reinforcement sections to reduce the likelihood of confusing routine interconnection facilities with broader network upgrades.
+
+#### 7. Corpus-Wide Upgrade Analysis
+
+Select an upgrade category to examine similarity scores across the eligible research population. Users can compare classification thresholds, review sensitivity analysis charts, evaluate semantic classifications against rule-based findings, and export results for manual review.
+
+This feature allows researchers to examine network upgrade requirements across the broader report collection rather than reviewing individual search results.
+
+### Analysis Methodology
+
+To investigate whether network upgrade requirements are associated with project withdrawal, we developed an analytical pipeline in `code/analysis.py`. The analysis combines semantic classification, rule-based validation, and statistical comparisons of project outcomes.
+
+#### Semantic Classification
+
+For each network upgrade category, we calculate the minimum cosine distance between representative engineering queries and eligible passages within a project's System Reinforcement sections.
+
+Our default classification threshold is a cosine distance of 0.29, equivalent to a cosine similarity of 0.71. Projects with distances below this threshold are tagged for the corresponding upgrade category.
+
+We also construct a combined **Any Upgrade** classification that identifies projects tagged in at least one of the four categories.
+
+The representative engineering queries are defined in `code/upgrade_queries.py` and are used in both the dashboard and analytical pipeline.
+
+#### Rule-Based Classification and Validation
+
+In addition to semantic classification, we use a rule-based approach that examines reinforcement sections, explicit statements about upgrade requirements, and project-specific cost allocation percentages.
+
+This approach distinguishes between projects that cause network upgrades and projects that share responsibility for previously identified upgrades.
+
+Comparing semantic classifications against rule-based findings helps us evaluate classification thresholds and identify potentially incorrect or ambiguous matches.
+
+#### Withdrawal Rate Analysis
+
+Our primary analysis compares withdrawal rates between projects tagged for network upgrades and projects not tagged for those upgrades.
+
+**Tagged withdrawal rate:**
+
+Withdrawn tagged projects / (Withdrawn tagged projects + Operational tagged projects)
+
+**Untagged withdrawal rate:**
+
+Withdrawn untagged projects / (Withdrawn untagged projects + Operational untagged projects)
+
+The difference between these withdrawal rates is measured in percentage points. A positive difference indicates that projects tagged for network upgrades have a higher observed withdrawal rate.
+
+Active and suspended projects are excluded from the primary comparison because their final outcomes remain unresolved. Projects without sufficient searchable information are treated as unscored rather than automatically classified as having no upgrades.
+
+#### Sensitivity and Subgroup Analysis
+
+Because semantic classifications depend on the selected similarity threshold, we examine alternative thresholds to determine whether the observed relationships remain consistent.
+
+We also conduct subgroup comparisons based on generation technology, project capacity, and queue entry year. An optional logistic regression specification allows us to examine the relationship between upgrade classifications and withdrawal while accounting for selected project characteristics.
+
+### Findings
+
+The project establishes a framework for connecting unstructured engineering reports with structured interconnection queue outcomes.
+
+The dashboard allows users to investigate individual projects, identify different types of network upgrades, compare similar reports, and examine how classification thresholds influence analytical results.
+
+The analytical pipeline has been tested using synthetic data to evaluate its classification procedures, withdrawal rate calculations, sensitivity analysis, and visualizations. These tests demonstrate the functionality of the analytical workflow but do not constitute empirical evidence about actual PJM project outcomes.
+
+Verified real-data results are needed to determine whether projects whose reports describe major network upgrades exhibit higher withdrawal rates than other projects.
+
+### Interpretation and Limitations
+
+When interpreting dashboard results and analytical findings, users should consider the following:
+
+- Higher similarity scores indicate stronger semantic matches, not necessarily more severe or expensive upgrades.
+- A similarity score does not represent the probability that a project requires a network upgrade.
+- A report mentioning an upgrade does not necessarily mean that the project is responsible for its entire cost.
+- Missing reports do not imply an absence of network upgrade requirements.
+- Estimated costs represent PJM's original engineering estimates and may differ from final construction costs.
+- Projects withdrawing before reaching the System Impact Study stage may be excluded from the analysis, introducing potential selection bias.
+- Observed relationships between network upgrades and project withdrawal represent statistical associations rather than causal effects.
+
+The dashboard should therefore be used as a research and information retrieval tool that helps users locate, compare, and interpret existing engineering information.
 ## Reproducing the Project
 
 All required packages are listed in `requirements.txt`. The project has three entry points, each run from the project directory: `python code/pipeline.py` builds the database (loading the queue data, downloading the reports, and reading, splitting and embedding their text), `python code/analysis.py` produces the findings and charts, and `streamlit run app.py` launches the dashboard. Below we explain what you need before running them, then the files and functions that make up each step.
