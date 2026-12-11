@@ -1,32 +1,7 @@
-"""Check how often search finds the right report and passage for labeled queries.
+"""Measure how often vector search and keyword search find the right report and
+passage (recall@K) for the hand-labeled queries in data/eval_queries.csv.
 
-Reads a CSV of labeled queries (data/eval_queries.csv by default). Each row has a
-query, its kind ("paraphrase" or "named"), the queue IDs of the reports that answer
-it, optionally a short quote ("evidence") from the answer passage (several quotes
-are separated by "|"), and optionally a fuel type ("fuel", as in projects.type_clean).
-A query with a fuel type searches only projects of that type, as a dashboard user
-would by setting the fuel filter.
-
-Before scoring, every report whose full text contains one of a query's quotes is
-added to its answers, so standard paragraphs that appear in many reports are not
-counted as misses. (A report that says the same thing in other words is not found
-this way; check misses by hand.)
-
-Each query is run two ways over the chunks table:
-- vector search: the query's embedding, nearest chunks by cosine distance
-- keyword search: Postgres full-text search on chunks.search_text, matching any of
-  the query's words and ranked by ts_rank_cd (requiring every word, as
-  websearch_to_tsquery does, finds nothing for most natural-language queries)
-
-Both skip boilerplate and chunks under --min-words words, as the dashboard does.
-A search scores two ways:
-- right report: one of the top K chunks comes from an answer report
-- right passage: such a chunk also contains the start of one of the quotes
-recall@K is the share of queries with a hit; queries without quotes are left out of
-the passage score.
-
-Run:  python code/eval_retrieval.py [--labels FILE] [--k 5] [--min-words 15]
-                                     [--no-fuel-filter]
+Run:  python code/eval_retrieval.py [--labels FILE] [--k 5]
 """
 
 import argparse

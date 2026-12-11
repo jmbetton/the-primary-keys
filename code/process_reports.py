@@ -1,22 +1,7 @@
 """Job 2: turn report files in storage into documents and embedded chunks.
 
-Compares each file in storage (storage.py) with its documents row and does only
-the work that is needed:
-- new file, a different MD5 (PJM revised the report), a newer extractor or
-  chunker, or a failed earlier attempt: extract -> chunk -> embed
-- different embedding model: re-embed the existing chunks
-- otherwise: skip
-
-Each file is one transaction (its documents row and all its chunks), and calls to
-Vertex AI happen before the transaction opens. A file that fails is marked
-status = 'failed' with the error, and the job moves on to the next one. After the
-files, the boilerplate flag is recomputed and the HNSW index is created if needed.
-
-Runs once locally for the backlog (through pipeline.py), then daily on Cloud Run.
-A second run with nothing new does nothing.
-
-    python code/process_reports.py             # every file in storage
-    python code/process_reports.py --limit 20  # first 20 files, for testing
+Skips files that are already up to date; runs daily on Cloud Run:
+    python code/process_reports.py [--limit 20]
 """
 
 import argparse

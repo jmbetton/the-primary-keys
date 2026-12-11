@@ -1,14 +1,5 @@
-"""Extract the text of a System Impact Study report, page by page.
-
-PDF reports: PyMuPDF reads each page's text layer. A page with fewer than
-MIN_CHARS_PER_PAGE characters (a scan, or a diagram) is also rendered as an image
-and read with Tesseract OCR; the longer of the two texts is kept and the page is
-listed in ocr_pages.
-
-HTML reports (.htm, .html): BeautifulSoup reads the visible text. HTML has no pages,
-so the whole report is one "page" with page number None.
-
-The pages go to chunk_text.chunk_pages() as (page_number, text, method) tuples.
+"""Extract a report's text page by page: PyMuPDF for PDFs (Tesseract OCR for scanned
+pages) and BeautifulSoup for HTML reports.
 
 Check a file by hand:  python code/extract_text.py path/to/report.pdf
 """

@@ -1,14 +1,7 @@
 """Backlog run: load the queue data, fetch the reports, process them.
 
-1. load_queue.py: the PJM rows of the LBNL data -> projects
-2. fetch_reports.py (job 1): new or changed PJM reports -> storage
-3. process_reports.py (job 2): new or changed files in storage -> documents + chunks
-
-Every step only does what is missing, so the pipeline can be stopped and run again
-at any point. Run sql/schema.sql once on an empty database first.
-
-    python code/pipeline.py             # the full backlog
-    python code/pipeline.py --limit 20  # 20 reports, for testing
+Each step skips work already done. Run sql/schema.sql first, then:
+    python code/pipeline.py [--limit 20]
 """
 
 import argparse

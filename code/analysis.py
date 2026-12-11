@@ -1,17 +1,7 @@
-"""Reproducible analysis of PJM network upgrades and project outcomes.
+"""Compare withdrawal rates of PJM projects whose study report lists a network upgrade
+with those whose report says none; embedding tags serve as a sensitivity check.
 
-GitHub Issue #9: Analysis + Charts.
-
-The findings come from the rule-based reader (upgrade_queries.reinforcement_status),
-which reads each report's System Reinforcements section, "None" included. It is the
-same reader behind the dashboard's Network Upgrade Findings. Per project, an answer
-is True if any report says True, None if any is unclear, otherwise False. The
-embedding tags (cosine distance below a threshold) are a sensitivity check: vector
-search cannot tell "no upgrades are required" from "upgrades are required", and the
-tags move with the threshold.
-
-Run from the repository root:
-    python code/analysis.py
+Run from the repo root:  python code/analysis.py [--logit]
 """
 
 import argparse
