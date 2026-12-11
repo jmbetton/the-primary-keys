@@ -31,7 +31,6 @@ from upgrade_queries import (
     reinforcement_status,
 )
 
-
 # Repository paths
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
@@ -88,7 +87,6 @@ def parse_args():
         help="Directory for analysis results and charts.",
     )
 
-
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -104,12 +102,9 @@ def parse_args():
     args = parser.parse_args()
 
     if not 0 <= args.threshold <= 2:
-        parser.error(
-            "Cosine distance threshold must be between 0 and 2."
-        )
+        parser.error("Cosine distance threshold must be between 0 and 2.")
 
     return args
-
 
 
 def score_category(conn, category, query_embeddings):
@@ -121,10 +116,7 @@ def score_category(conn, category, query_embeddings):
     if not query_embeddings:
         raise ValueError("Category embeddings cannot be empty.")
 
-    if any(
-        len(vector) != EMBEDDING_DIMS
-        for vector in query_embeddings
-    ):
+    if any(len(vector) != EMBEDDING_DIMS for vector in query_embeddings):
         raise ValueError("Unexpected embedding dimensions.")
 
     query = """
@@ -183,8 +175,7 @@ def score_category(conn, category, query_embeddings):
         "model": EMBEDDING_MODEL,
         "heading": REINFORCEMENT_HEADING_PATTERN,
         "embeddings": [
-            str([float(value) for value in vector])
-            for vector in query_embeddings
+            str([float(value) for value in vector]) for vector in query_embeddings
         ],
     }
 
@@ -211,16 +202,9 @@ def score_all_categories(conn):
 
         print(f"Scoring category: {label}")
 
-        query_embeddings = embed_texts(
-            sentences,
-            task=QUERY_TASK
-        )
+        query_embeddings = embed_texts(sentences, task=QUERY_TASK)
 
-        results = score_category(
-            conn,
-            category,
-            query_embeddings
-        )
+        results = score_category(conn, category, query_embeddings)
 
         all_results.extend(results)
 
@@ -232,13 +216,11 @@ def score_all_categories(conn):
         print("Warning: No eligible project scores found.")
         return scores
 
-    scores["category_label"] = scores["category"].map(
-        CATEGORY_LABELS
-    )
+    scores["category_label"] = scores["category"].map(CATEGORY_LABELS)
 
-    scores = scores.sort_values(
-        ["category", "distance", "queue_id"]
-    ).reset_index(drop=True)
+    scores = scores.sort_values(["category", "distance", "queue_id"]).reset_index(
+        drop=True
+    )
 
     print(f"Total project-category scores: {len(scores):,}")
     print(f"Unique projects scored: {scores['queue_id'].nunique():,}")
@@ -246,14 +228,10 @@ def score_all_categories(conn):
     return scores
 
 
-
-
 def add_any_upgrade(scores):
     """Add one combined upgrade score per project."""
 
-    base = scores[
-        scores["category"].isin(UPGRADE_CATEGORIES)
-    ].copy()
+    base = scores[scores["category"].isin(UPGRADE_CATEGORIES)].copy()
 
     if base.duplicated(["queue_id", "category"]).any():
         raise ValueError("Duplicate project-category scores.")
@@ -269,37 +247,22 @@ def add_any_upgrade(scores):
         "rule_report_count",
     ]
 
-    metadata_columns = [
-        column for column in metadata_columns
-        if column in base.columns
-    ]
+    metadata_columns = [column for column in metadata_columns if column in base.columns]
 
-    metadata = base[
-        metadata_columns
-    ].drop_duplicates("queue_id")
+    metadata = base[metadata_columns].drop_duplicates("queue_id")
 
-    combined = (
-        base.groupby("queue_id", as_index=False)
-        .agg(
-            distance=("distance", "min"),
-            scored_categories=("distance", "count"),
-        )
+    combined = base.groupby("queue_id", as_index=False).agg(
+        distance=("distance", "min"),
+        scored_categories=("distance", "count"),
     )
 
-    combined = metadata.merge(
-        combined,
-        on="queue_id",
-        validate="one_to_one"
-    )
+    combined = metadata.merge(combined, on="queue_id", validate="one_to_one")
 
     combined["category"] = "any_upgrade"
     combined["category_label"] = "Any Upgrade"
     combined["similarity"] = 1 - combined["distance"]
 
-    return pd.concat(
-        [base, combined],
-        ignore_index=True
-    )
+    return pd.concat([base, combined], ignore_index=True)
 
 
 def tag_projects(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
@@ -327,12 +290,7 @@ def classify_outcomes(scores):
 
     results = scores.copy()
 
-    status = (
-        results["q_status"]
-        .astype("string")
-        .str.strip()
-        .str.lower()
-    )
+    status = results["q_status"].astype("string").str.strip().str.lower()
 
     status_mapping = {
         "withdrawn": "Withdrawn",
@@ -342,9 +300,7 @@ def classify_outcomes(scores):
         "suspended": "Suspended",
     }
 
-    results["outcome"] = (
-        status.map(status_mapping).fillna("Other / Unknown")
-    )
+    results["outcome"] = status.map(status_mapping).fillna("Other / Unknown")
 
     return results
 
@@ -352,15 +308,10 @@ def classify_outcomes(scores):
 def summarize_outcomes(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
     """Calculate category prevalence by project outcome."""
 
-    tagged = classify_outcomes(
-        tag_projects(scores, threshold)
-    )
+    tagged = classify_outcomes(tag_projects(scores, threshold))
 
     summary = (
-        tagged.groupby(
-            ["category", "outcome"],
-            observed=True
-        )
+        tagged.groupby(["category", "outcome"], observed=True)
         .agg(
             total_projects=("queue_id", "nunique"),
             scored_projects=("distance", "count"),
@@ -370,18 +321,14 @@ def summarize_outcomes(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
     )
 
     summary["unscored_projects"] = (
-        summary["total_projects"]
-        - summary["scored_projects"]
+        summary["total_projects"] - summary["scored_projects"]
     )
 
-    summary["tagged_rate"] = (
-        summary["tagged_projects"]
-        / summary["scored_projects"].replace(0, np.nan)
-    )
+    summary["tagged_rate"] = summary["tagged_projects"] / summary[
+        "scored_projects"
+    ].replace(0, np.nan)
 
-    summary["tagged_pct"] = (
-        summary["tagged_rate"] * 100
-    )
+    summary["tagged_pct"] = summary["tagged_rate"] * 100
 
     summary["threshold"] = threshold
 
@@ -394,8 +341,7 @@ def compare_outcomes(summary):
     comparisons = []
 
     for (category, threshold), subset in summary.groupby(
-        ["category", "threshold"],
-        observed=True
+        ["category", "threshold"], observed=True
     ):
 
         counts = subset.set_index("outcome")
@@ -405,63 +351,43 @@ def compare_outcomes(summary):
                 return 0
             return int(counts.loc[outcome, column])
 
-        withdrawn_scored = get_count(
-            "Withdrawn", "scored_projects"
-        )
+        withdrawn_scored = get_count("Withdrawn", "scored_projects")
 
-        operational_scored = get_count(
-            "Operational", "scored_projects"
-        )
+        operational_scored = get_count("Operational", "scored_projects")
 
-        withdrawn_tagged = get_count(
-            "Withdrawn", "tagged_projects"
-        )
+        withdrawn_tagged = get_count("Withdrawn", "tagged_projects")
 
-        operational_tagged = get_count(
-            "Operational", "tagged_projects"
-        )
+        operational_tagged = get_count("Operational", "tagged_projects")
 
-        withdrawn_untagged = (
-            withdrawn_scored - withdrawn_tagged
-        )
+        withdrawn_untagged = withdrawn_scored - withdrawn_tagged
 
-        operational_untagged = (
-            operational_scored - operational_tagged
-        )
+        operational_untagged = operational_scored - operational_tagged
 
-        tagged_total = (
-            withdrawn_tagged + operational_tagged
-        )
+        tagged_total = withdrawn_tagged + operational_tagged
 
-        untagged_total = (
-            withdrawn_untagged + operational_untagged
-        )
+        untagged_total = withdrawn_untagged + operational_untagged
 
-        tagged_rate = (
-            withdrawn_tagged / tagged_total
-            if tagged_total > 0 else np.nan
-        )
+        tagged_rate = withdrawn_tagged / tagged_total if tagged_total > 0 else np.nan
 
         untagged_rate = (
-            withdrawn_untagged / untagged_total
-            if untagged_total > 0 else np.nan
+            withdrawn_untagged / untagged_total if untagged_total > 0 else np.nan
         )
 
-        comparisons.append({
-            "category": category,
-            "threshold": threshold,
-            "withdrawn_tagged": withdrawn_tagged,
-            "operational_tagged": operational_tagged,
-            "withdrawn_untagged": withdrawn_untagged,
-            "operational_untagged": operational_untagged,
-            "tagged_total": tagged_total,
-            "untagged_total": untagged_total,
-            "tagged_withdrawal_pct": tagged_rate * 100,
-            "untagged_withdrawal_pct": untagged_rate * 100,
-            "difference_pp": (
-                tagged_rate - untagged_rate
-            ) * 100,
-        })
+        comparisons.append(
+            {
+                "category": category,
+                "threshold": threshold,
+                "withdrawn_tagged": withdrawn_tagged,
+                "operational_tagged": operational_tagged,
+                "withdrawn_untagged": withdrawn_untagged,
+                "operational_untagged": operational_untagged,
+                "tagged_total": tagged_total,
+                "untagged_total": untagged_total,
+                "tagged_withdrawal_pct": tagged_rate * 100,
+                "untagged_withdrawal_pct": untagged_rate * 100,
+                "difference_pp": (tagged_rate - untagged_rate) * 100,
+            }
+        )
 
     return pd.DataFrame(comparisons)
 
@@ -475,15 +401,10 @@ def sensitivity_analysis(scores, selected_threshold=None):
         thresholds.add(selected_threshold)
 
     summaries = [
-        summarize_outcomes(scores, threshold)
-        for threshold in sorted(thresholds)
+        summarize_outcomes(scores, threshold) for threshold in sorted(thresholds)
     ]
 
-    return pd.concat(
-        summaries,
-        ignore_index=True
-    )
-
+    return pd.concat(summaries, ignore_index=True)
 
 
 def prepare_subgroups(scores):
@@ -499,48 +420,47 @@ def prepare_subgroups(scores):
         .fillna("Unknown")
     )
 
-    mw = pd.to_numeric(
-        results["mw_1"],
-        errors="coerce"
+    mw = pd.to_numeric(results["mw_1"], errors="coerce")
+
+    results["size_band"] = (
+        pd.cut(
+            mw.where(mw >= 0),
+            bins=[0, 50, 100, 250, 500, np.inf],
+            labels=[
+                "0-50 MW",
+                "50-100 MW",
+                "100-250 MW",
+                "250-500 MW",
+                "500+ MW",
+            ],
+            include_lowest=True,
+        )
+        .astype("string")
+        .fillna("Unknown")
     )
 
-    results["size_band"] = pd.cut(
-        mw.where(mw >= 0),
-        bins=[0, 50, 100, 250, 500, np.inf],
-        labels=[
-            "0-50 MW",
-            "50-100 MW",
-            "100-250 MW",
-            "250-500 MW",
-            "500+ MW",
-        ],
-        include_lowest=True
-    ).astype("string").fillna("Unknown")
+    year = pd.to_numeric(results["q_year"], errors="coerce")
 
-    year = pd.to_numeric(
-        results["q_year"],
-        errors="coerce"
+    results["queue_cohort"] = (
+        pd.cut(
+            year,
+            bins=[-np.inf, 2009, 2014, 2019, 2024, np.inf],
+            labels=[
+                "Before 2010",
+                "2010-2014",
+                "2015-2019",
+                "2020-2024",
+                "2025 onward",
+            ],
+        )
+        .astype("string")
+        .fillna("Unknown")
     )
-
-    results["queue_cohort"] = pd.cut(
-        year,
-        bins=[-np.inf, 2009, 2014, 2019, 2024, np.inf],
-        labels=[
-            "Before 2010",
-            "2010-2014",
-            "2015-2019",
-            "2020-2024",
-            "2025 onward",
-        ]
-    ).astype("string").fillna("Unknown")
 
     return results
 
 
-def summarize_subgroups(
-    scores,
-    threshold=DEFAULT_DISTANCE_THRESHOLD
-):
+def summarize_subgroups(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
     """Calculate upgrade prevalence within project subgroups."""
 
     prepared = prepare_subgroups(scores)
@@ -554,25 +474,16 @@ def summarize_subgroups(
 
     for column in subgroup_columns:
 
-        for group, subset in prepared.groupby(
-            column,
-            observed=True
-        ):
+        for group, subset in prepared.groupby(column, observed=True):
 
-            summary = summarize_outcomes(
-                subset,
-                threshold
-            )
+            summary = summarize_outcomes(subset, threshold)
 
             summary["subgroup_type"] = column
             summary["subgroup"] = group
 
             summaries.append(summary)
 
-    return pd.concat(
-        summaries,
-        ignore_index=True
-    )
+    return pd.concat(summaries, ignore_index=True)
 
 
 def compare_subgroups(summary):
@@ -581,8 +492,7 @@ def compare_subgroups(summary):
     comparisons = []
 
     for (group_type, group), subset in summary.groupby(
-        ["subgroup_type", "subgroup"],
-        observed=True
+        ["subgroup_type", "subgroup"], observed=True
     ):
 
         comparison = compare_outcomes(subset)
@@ -592,84 +502,48 @@ def compare_subgroups(summary):
 
         comparisons.append(comparison)
 
-    return pd.concat(
-        comparisons,
-        ignore_index=True
-    )
+    return pd.concat(comparisons, ignore_index=True)
 
 
-def run_logistic_regression(
-    scores,
-    threshold=DEFAULT_DISTANCE_THRESHOLD
-):
+def run_logistic_regression(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
     """Estimate withdrawal associations for each upgrade category."""
 
     import statsmodels.formula.api as smf
 
     results = prepare_subgroups(scores)
 
-    results = classify_outcomes(
-        tag_projects(results, threshold)
-    )
+    results = classify_outcomes(tag_projects(results, threshold))
 
-    results = results[
-        results["outcome"].isin(
-            ["Withdrawn", "Operational"]
-        )
-    ].copy()
+    results = results[results["outcome"].isin(["Withdrawn", "Operational"])].copy()
 
-    results["withdrawn"] = (
-        results["outcome"] == "Withdrawn"
-    ).astype(int)
+    results["withdrawn"] = (results["outcome"] == "Withdrawn").astype(int)
 
     estimates = []
 
-    for category, subset in results.groupby(
-        "category",
-        observed=True
-    ):
+    for category, subset in results.groupby("category", observed=True):
 
-        subset = subset.dropna(
-            subset=["tagged", "mw_1", "q_year"]
-        ).copy()
+        subset = subset.dropna(subset=["tagged", "mw_1", "q_year"]).copy()
 
-        subset["mw"] = pd.to_numeric(
-            subset["mw_1"],
-            errors="coerce"
-        )
+        subset["mw"] = pd.to_numeric(subset["mw_1"], errors="coerce")
 
-        subset["year"] = pd.to_numeric(
-            subset["q_year"],
-            errors="coerce"
-        )
+        subset["year"] = pd.to_numeric(subset["q_year"], errors="coerce")
 
-        subset = subset.dropna(
-            subset=["mw", "year"]
-        )
+        subset = subset.dropna(subset=["mw", "year"])
 
-        subset = subset[
-            (subset["mw"] >= 0)
-            & (subset["fuel_type"] != "Unknown")
-        ].copy()
+        subset = subset[(subset["mw"] >= 0) & (subset["fuel_type"] != "Unknown")].copy()
 
         subset["tagged"] = subset["tagged"].astype(int)
 
         subset["log_mw"] = np.log1p(subset["mw"])
 
-        if (
-            subset["withdrawn"].nunique() < 2
-            or subset["tagged"].nunique() < 2
-        ):
+        if subset["withdrawn"].nunique() < 2 or subset["tagged"].nunique() < 2:
             print(f"Skipping {category}: insufficient variation.")
             continue
 
         try:
             model = smf.logit(
-                formula=(
-                    "withdrawn ~ tagged + log_mw "
-                    "+ C(fuel_type) + year"
-                ),
-                data=subset
+                formula=("withdrawn ~ tagged + log_mw " "+ C(fuel_type) + year"),
+                data=subset,
             ).fit(disp=False, maxiter=200)
 
             if not model.mle_retvals.get("converged", False):
@@ -678,24 +552,25 @@ def run_logistic_regression(
 
             confidence = model.conf_int().loc["tagged"]
 
-            estimates.append({
-                "category": category,
-                "threshold": threshold,
-                "observations": int(model.nobs),
-                "coefficient": model.params["tagged"],
-                "standard_error": model.bse["tagged"],
-                "odds_ratio": np.exp(model.params["tagged"]),
-                "p_value": model.pvalues["tagged"],
-                "ci_lower": np.exp(confidence.iloc[0]),
-                "ci_upper": np.exp(confidence.iloc[1]),
-                "pseudo_r_squared": model.prsquared,
-            })
+            estimates.append(
+                {
+                    "category": category,
+                    "threshold": threshold,
+                    "observations": int(model.nobs),
+                    "coefficient": model.params["tagged"],
+                    "standard_error": model.bse["tagged"],
+                    "odds_ratio": np.exp(model.params["tagged"]),
+                    "p_value": model.pvalues["tagged"],
+                    "ci_lower": np.exp(confidence.iloc[0]),
+                    "ci_upper": np.exp(confidence.iloc[1]),
+                    "pseudo_r_squared": model.prsquared,
+                }
+            )
 
         except Exception as error:
             print(f"Regression failed for {category}: {error}")
 
     return pd.DataFrame(estimates)
-
 
 
 def create_charts(
@@ -713,9 +588,7 @@ def create_charts(
     # Chart 1: Withdrawal rates.
     comparison = compare_outcomes(overall)
 
-    comparison["category_label"] = (
-        comparison["category"].map(CATEGORY_LABELS)
-    )
+    comparison["category_label"] = comparison["category"].map(CATEGORY_LABELS)
 
     chart_data = comparison.melt(
         id_vars=[
@@ -732,11 +605,11 @@ def create_charts(
         value_name="withdrawal_pct",
     )
 
-    chart_data["classification"] = (
-        chart_data["classification"].map({
+    chart_data["classification"] = chart_data["classification"].map(
+        {
             "tagged_withdrawal_pct": "Tagged",
             "untagged_withdrawal_pct": "Untagged",
-        })
+        }
     )
 
     chart_data["group_projects"] = np.where(
@@ -780,20 +653,16 @@ def create_charts(
         )
     )
 
-    fig1.save(
-        str(output_dir / "withdrawal_rates.html")
-    )
+    fig1.save(str(output_dir / "withdrawal_rates.html"))
 
     # Chart 2: Sensitivity of withdrawal rate differences.
     sensitivity_comparison = compare_outcomes(sensitivity)
 
-    sensitivity_comparison["category_label"] = (
-        sensitivity_comparison["category"].map(CATEGORY_LABELS)
+    sensitivity_comparison["category_label"] = sensitivity_comparison["category"].map(
+        CATEGORY_LABELS
     )
 
-    sensitivity_comparison = (
-        sensitivity_comparison.sort_values("threshold")
-    )
+    sensitivity_comparison = sensitivity_comparison.sort_values("threshold")
 
     difference_lines = (
         alt.Chart(sensitivity_comparison)
@@ -830,15 +699,15 @@ def create_charts(
         .encode(y="y:Q")
     )
 
-    selected = pd.DataFrame({
-        "threshold": [float(overall["threshold"].iloc[0])],
-        "label": ["Selected threshold"],
-    })
+    selected = pd.DataFrame(
+        {
+            "threshold": [float(overall["threshold"].iloc[0])],
+            "label": ["Selected threshold"],
+        }
+    )
 
     selected_line = (
-        alt.Chart(selected)
-        .mark_rule(strokeDash=[2, 2])
-        .encode(x="threshold:Q")
+        alt.Chart(selected).mark_rule(strokeDash=[2, 2]).encode(x="threshold:Q")
     )
 
     selected_label = (
@@ -851,27 +720,18 @@ def create_charts(
         )
     )
 
-    fig2 = (
-        difference_lines
-        + zero_line
-        + selected_line
-        + selected_label
-    ).properties(
+    fig2 = (difference_lines + zero_line + selected_line + selected_label).properties(
         title="Withdrawal Rate Differences Across Distance Thresholds",
     )
 
-    fig2.save(
-        str(output_dir / "threshold_sensitivity.html")
-    )
+    fig2.save(str(output_dir / "threshold_sensitivity.html"))
 
     # Chart 3: Rule-based reinforcement validation.
     if validation is not None and not validation.empty:
 
         validation = validation.copy()
 
-        validation["category_label"] = (
-            validation["category"].map(CATEGORY_LABELS)
-        )
+        validation["category_label"] = validation["category"].map(CATEGORY_LABELS)
 
         validation = validation.sort_values("threshold")
 
@@ -917,9 +777,7 @@ def create_charts(
             )
         )
 
-        fig3.save(
-            str(output_dir / "rule_based_validation.html")
-        )
+        fig3.save(str(output_dir / "rule_based_validation.html"))
 
     print("Generated updated analysis charts.")
 
@@ -958,14 +816,9 @@ def complete_project_population(projects, scores):
     if projects.empty:
         raise ValueError("No projects with processed reports found.")
 
-    categories = pd.DataFrame({
-        "category": list(UPGRADE_CATEGORIES)
-    })
+    categories = pd.DataFrame({"category": list(UPGRADE_CATEGORIES)})
 
-    population = projects.merge(
-        categories,
-        how="cross"
-    )
+    population = projects.merge(categories, how="cross")
 
     score_columns = [
         "queue_id",
@@ -983,31 +836,17 @@ def complete_project_population(projects, scores):
     scores = scores.reindex(columns=score_columns)
 
     completed = population.merge(
-        scores,
-        on=["queue_id", "category"],
-        how="left",
-        validate="one_to_one"
+        scores, on=["queue_id", "category"], how="left", validate="one_to_one"
     )
 
-    completed["distance"] = pd.to_numeric(
-        completed["distance"],
-        errors="coerce"
-    )
+    completed["distance"] = pd.to_numeric(completed["distance"], errors="coerce")
 
-    completed["category_label"] = (
-        completed["category"].map(CATEGORY_LABELS)
-    )
+    completed["category_label"] = completed["category"].map(CATEGORY_LABELS)
 
     return completed
 
 
-
-def export_artifacts(
-    scores,
-    threshold,
-    output_dir,
-    include_logit=False
-):
+def export_artifacts(scores, threshold, output_dir, include_logit=False):
     """Generate reproducible analysis tables and charts."""
 
     import json
@@ -1017,27 +856,17 @@ def export_artifacts(
 
     scores = add_any_upgrade(scores)
 
-    tagged = classify_outcomes(
-        tag_projects(scores, threshold)
-    )
+    tagged = classify_outcomes(tag_projects(scores, threshold))
 
     overall = summarize_outcomes(scores, threshold)
 
     comparison = compare_outcomes(overall)
 
-    sensitivity = sensitivity_analysis(
-        scores,
-        selected_threshold=threshold
-    )
+    sensitivity = sensitivity_analysis(scores, selected_threshold=threshold)
 
-    subgroup_summary = summarize_subgroups(
-        scores,
-        threshold
-    )
+    subgroup_summary = summarize_subgroups(scores, threshold)
 
-    subgroup_comparison = compare_subgroups(
-        subgroup_summary
-    )
+    subgroup_comparison = compare_subgroups(subgroup_summary)
 
     tables = {
         "project_scores.csv": tagged,
@@ -1050,24 +879,16 @@ def export_artifacts(
 
     if "rule_based_status" in scores.columns:
         tables["rule_based_validation.csv"] = validate_thresholds(
-            scores,
-            selected_threshold=threshold
+            scores, selected_threshold=threshold
         )
 
-    tables["withdrawal_sensitivity.csv"] = (
-        compare_outcomes(sensitivity)
-    )
+    tables["withdrawal_sensitivity.csv"] = compare_outcomes(sensitivity)
 
     if include_logit:
-        tables["logistic_regression.csv"] = (
-            run_logistic_regression(scores, threshold)
-        )
+        tables["logistic_regression.csv"] = run_logistic_regression(scores, threshold)
 
     for filename, frame in tables.items():
-        frame.to_csv(
-            output_dir / filename,
-            index=False
-        )
+        frame.to_csv(output_dir / filename, index=False)
 
         print(f"Saved {filename}: {len(frame):,} rows")
 
@@ -1084,13 +905,9 @@ def export_artifacts(
         "embedding_dimensions": EMBEDDING_DIMS,
         "query_task": QUERY_TASK,
         "selected_threshold": threshold,
-        "sensitivity_thresholds": sorted(
-            set(DISTANCE_THRESHOLDS) | {threshold}
-        ),
+        "sensitivity_thresholds": sorted(set(DISTANCE_THRESHOLDS) | {threshold}),
         "minimum_search_words": MIN_SEARCH_WORDS,
-        "reinforcement_heading_pattern": (
-            REINFORCEMENT_HEADING_PATTERN
-        ),
+        "reinforcement_heading_pattern": (REINFORCEMENT_HEADING_PATTERN),
         "category_queries": UPGRADE_CATEGORIES,
         "classification_rule": "distance < threshold",
         "prevalence_denominator": "determinate classifications",
@@ -1099,32 +916,19 @@ def export_artifacts(
         "any_upgrade_definition": "tagged in at least one upgrade category",
         "threshold_status": "provisional",
         "rule_based_validation": "general reinforcement status, not category-specific ground truth",
-        "unique_projects": int(
-            scores["queue_id"].nunique()
-        ),
+        "unique_projects": int(scores["queue_id"].nunique()),
         "project_category_rows": len(scores),
-        "scored_rows": int(
-            scores["distance"].notna().sum()
-        ),
-        "unscored_rows": int(
-            scores["distance"].isna().sum()
-        ),
-        "raw_status_values": sorted(
-            scores["q_status"].dropna().astype(str).unique()
-        ),
+        "scored_rows": int(scores["distance"].notna().sum()),
+        "unscored_rows": int(scores["distance"].isna().sum()),
+        "raw_status_values": sorted(scores["q_status"].dropna().astype(str).unique()),
         "logistic_regression_requested": include_logit,
     }
 
-    with open(
-        output_dir / "analysis_metadata.json",
-        "w",
-        encoding="utf-8"
-    ) as file:
+    with open(output_dir / "analysis_metadata.json", "w", encoding="utf-8") as file:
         json.dump(metadata, file, indent=4)
 
     print("Saved analysis_metadata.json")
     print(f"Analysis artifacts saved to {output_dir}")
-
 
 
 def classify_rule_based_reports(reports):
@@ -1133,10 +937,7 @@ def classify_rule_based_reports(reports):
     records = []
 
     for report in reports:
-        status = reinforcement_status(
-            report["queue_id"],
-            report["full_text"] or ""
-        )
+        status = reinforcement_status(report["queue_id"], report["full_text"] or "")
 
         caused = status.get("caused")
         share = status.get("share")
@@ -1148,17 +949,21 @@ def classify_rule_based_reports(reports):
         else:
             classification = "Unclear"
 
-        records.append({
-            "queue_id": report["queue_id"],
-            "report_rule_status": classification,
-        })
+        records.append(
+            {
+                "queue_id": report["queue_id"],
+                "report_rule_status": classification,
+            }
+        )
 
     if not records:
-        return pd.DataFrame(columns=[
-            "queue_id",
-            "rule_based_status",
-            "rule_report_count",
-        ])
+        return pd.DataFrame(
+            columns=[
+                "queue_id",
+                "rule_based_status",
+                "rule_report_count",
+            ]
+        )
 
     reports_df = pd.DataFrame(records)
 
@@ -1171,18 +976,9 @@ def classify_rule_based_reports(reports):
 
         return "Unclear"
 
-    return (
-        reports_df.groupby("queue_id", as_index=False)
-        .agg(
-            rule_based_status=(
-                "report_rule_status",
-                aggregate_status
-            ),
-            rule_report_count=(
-                "report_rule_status",
-                "size"
-            ),
-        )
+    return reports_df.groupby("queue_id", as_index=False).agg(
+        rule_based_status=("report_rule_status", aggregate_status),
+        rule_report_count=("report_rule_status", "size"),
     )
 
 
@@ -1206,7 +1002,6 @@ def get_rule_based_classifications(conn):
     return classify_rule_based_reports(reports)
 
 
-
 def validate_thresholds(scores, selected_threshold=None):
     """Compare embedding tags with rule-based reinforcement findings."""
 
@@ -1221,10 +1016,7 @@ def validate_thresholds(scores, selected_threshold=None):
         tagged = tag_projects(scores, threshold)
 
         summary = (
-            tagged.groupby(
-                ["category", "rule_based_status"],
-                observed=True
-            )
+            tagged.groupby(["category", "rule_based_status"], observed=True)
             .agg(
                 total_projects=("queue_id", "nunique"),
                 scored_projects=("tagged", "count"),
@@ -1235,12 +1027,12 @@ def validate_thresholds(scores, selected_threshold=None):
         )
 
         summary["unscored_projects"] = (
-            summary["total_projects"]
-            - summary["scored_projects"]
+            summary["total_projects"] - summary["scored_projects"]
         )
 
         summary["tagged_pct"] = (
-            100 * summary["tagged_projects"]
+            100
+            * summary["tagged_projects"]
             / summary["scored_projects"].replace(0, np.nan)
         )
 
@@ -1274,7 +1066,6 @@ def main():
             f"{len(sentences)} query sentences"
         )
 
-
     if args.dry_run:
         print("\nDry run completed. No database connection made.")
         return
@@ -1285,46 +1076,24 @@ def main():
 
         projects = get_report_projects(conn)
 
-        print(
-            f"Projects with processed reports: "
-            f"{len(projects):,}"
-        )
+        print(f"Projects with processed reports: " f"{len(projects):,}")
 
         scores = score_all_categories(conn)
 
-        scores = complete_project_population(
-            projects,
-            scores
-        )
-
+        scores = complete_project_population(projects, scores)
 
         print("Classifying reinforcement sections...")
         rules = get_rule_based_classifications(conn)
 
-    scores = scores.merge(
-        rules,
-        on="queue_id",
-        how="left",
-        validate="many_to_one"
-    )
+    scores = scores.merge(rules, on="queue_id", how="left", validate="many_to_one")
 
-    scores["rule_based_status"] = (
-        scores["rule_based_status"].fillna("Unclear")
-    )
+    scores["rule_based_status"] = scores["rule_based_status"].fillna("Unclear")
 
-    scores["rule_report_count"] = (
-        scores["rule_report_count"].fillna(0).astype(int)
-    )
+    scores["rule_report_count"] = scores["rule_report_count"].fillna(0).astype(int)
 
-    export_artifacts(
-        scores,
-        args.threshold,
-        args.output_dir,
-        include_logit=args.logit
-    )
+    export_artifacts(scores, args.threshold, args.output_dir, include_logit=args.logit)
 
     print("\nAnalysis completed successfully.")
-
 
 
 if __name__ == "__main__":

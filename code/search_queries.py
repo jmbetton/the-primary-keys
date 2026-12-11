@@ -4,7 +4,6 @@ from psycopg.rows import dict_row
 from upgrade_filters import flag_upgrade_passage
 from embed_chunks import EMBEDDING_MODEL
 
-
 HNSW_SETTINGS_SQL = (
     "SET LOCAL hnsw.iterative_scan = relaxed_order",
     "SET LOCAL hnsw.ef_search = 400",
@@ -17,20 +16,14 @@ def configure_vector_search(cursor):
         cursor.execute(setting)
 
 
-
 def escape_search_term(term):
     """Escape special characters used by PostgreSQL LIKE."""
 
-    return (
-        term.replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-    )
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def exact_project_lookup(
-    conn, search_term, limit=50,
-    fuel_types=None, statuses=None, queue_ids=None
+    conn, search_term, limit=50, fuel_types=None, statuses=None, queue_ids=None
 ):
     """Search by queue ID, substation, or project name."""
 
@@ -97,7 +90,7 @@ def exact_project_lookup(
         "limit": limit,
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
-        "queue_ids": queue_ids or None
+        "queue_ids": queue_ids or None,
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -106,8 +99,7 @@ def exact_project_lookup(
 
 
 def semantic_search(
-    conn, query_embedding, limit=20,
-    fuel_types=None, statuses=None, queue_ids=None
+    conn, query_embedding, limit=20, fuel_types=None, statuses=None, queue_ids=None
 ):
     """Find the most relevant report passage per project."""
 
@@ -196,7 +188,7 @@ def semantic_search(
         "candidate_limit": max(limit * 20, 400),
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
-        "queue_ids": queue_ids or None
+        "queue_ids": queue_ids or None,
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -236,9 +228,7 @@ def get_report_details(conn, document_id):
           AND d.status = 'processed';
     """
 
-    parameters = {
-        "document_id": document_id
-    }
+    parameters = {"document_id": document_id}
 
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, parameters)
@@ -255,19 +245,17 @@ def get_filter_options(conn):
             WHERE type_clean IS NOT NULL
             ORDER BY type_clean;
         """,
-
         "statuses": """
             SELECT DISTINCT q_status
             FROM projects
             WHERE q_status IS NOT NULL
             ORDER BY q_status;
         """,
-
         "queue_ids": """
             SELECT DISTINCT q_id
             FROM projects
             ORDER BY q_id;
-        """
+        """,
     }
 
     options = {}
@@ -276,16 +264,12 @@ def get_filter_options(conn):
         for filter_name, query in queries.items():
             cursor.execute(query)
 
-            options[filter_name] = [
-                row[0] for row in cursor.fetchall()
-            ]
+            options[filter_name] = [row[0] for row in cursor.fetchall()]
 
     return options
 
 
-def get_reinforcement_findings(
-    conn, fuel_types=None, statuses=None, queue_ids=None
-):
+def get_reinforcement_findings(conn, fuel_types=None, statuses=None, queue_ids=None):
     """Retrieve network reinforcement findings by project."""
 
     from upgrade_queries import reinforcement_status
@@ -324,7 +308,7 @@ def get_reinforcement_findings(
     parameters = {
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
-        "queue_ids": queue_ids or None
+        "queue_ids": queue_ids or None,
     }
 
     projects = {}
@@ -333,10 +317,7 @@ def get_reinforcement_findings(
         cursor.execute(query, parameters)
 
         for row in cursor:
-            findings = reinforcement_status(
-                row["queue_id"],
-                row["full_text"]
-            )
+            findings = reinforcement_status(row["queue_id"], row["full_text"])
 
             queue_id = row["queue_id"]
 
@@ -347,16 +328,12 @@ def get_reinforcement_findings(
                     "fuel_type": row["type_clean"],
                     "status": row["q_status"],
                     "caused": [],
-                    "share": []
+                    "share": [],
                 }
 
-            projects[queue_id]["caused"].append(
-                findings["caused"]
-            )
+            projects[queue_id]["caused"].append(findings["caused"])
 
-            projects[queue_id]["share"].append(
-                findings["share"]
-            )
+            projects[queue_id]["share"].append(findings["share"])
 
     for project in projects.values():
         for key in ("caused", "share"):
@@ -373,15 +350,11 @@ def get_reinforcement_findings(
 
 
 def search_upgrade_category(
-    conn, query_embeddings, limit=50,
-    fuel_types=None, statuses=None, queue_ids=None
+    conn, query_embeddings, limit=50, fuel_types=None, statuses=None, queue_ids=None
 ):
     """Find relevant passages within reinforcement sections."""
 
-    from upgrade_queries import (
-        REINFORCEMENT_HEADING_PATTERN,
-        MIN_SEARCH_WORDS
-    )
+    from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
     if limit <= 0:
         return []
@@ -514,8 +487,7 @@ def search_upgrade_category(
 
     parameters = {
         "embeddings": [
-            str([float(value) for value in vector])
-            for vector in query_embeddings
+            str([float(value) for value in vector]) for vector in query_embeddings
         ],
         "min_words": MIN_SEARCH_WORDS,
         "model": EMBEDDING_MODEL,
@@ -524,7 +496,7 @@ def search_upgrade_category(
         "statuses": statuses or None,
         "queue_ids": queue_ids or None,
         "limit": limit,
-        "candidate_limit": max(limit * 20, 400)
+        "candidate_limit": max(limit * 20, 400),
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -533,23 +505,17 @@ def search_upgrade_category(
         results = cursor.fetchall()
 
     for result in results:
-        result["review_flags"] = flag_upgrade_passage(
-            result.get("chunk_text")
-        )
+        result["review_flags"] = flag_upgrade_passage(result.get("chunk_text"))
 
     return results
 
 
 def score_upgrade_corpus(
-    conn, query_embeddings,
-    fuel_types=None, statuses=None, queue_ids=None
+    conn, query_embeddings, fuel_types=None, statuses=None, queue_ids=None
 ):
     """Calculate exact category similarity across eligible reports."""
 
-    from upgrade_queries import (
-        REINFORCEMENT_HEADING_PATTERN,
-        MIN_SEARCH_WORDS
-    )
+    from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
     if not query_embeddings:
         return []
@@ -641,15 +607,14 @@ def score_upgrade_corpus(
 
     parameters = {
         "embeddings": [
-            str([float(value) for value in vector])
-            for vector in query_embeddings
+            str([float(value) for value in vector]) for vector in query_embeddings
         ],
         "min_words": MIN_SEARCH_WORDS,
         "model": EMBEDDING_MODEL,
         "heading": REINFORCEMENT_HEADING_PATTERN,
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
-        "queue_ids": queue_ids or None
+        "queue_ids": queue_ids or None,
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -659,9 +624,7 @@ def score_upgrade_corpus(
     for result in results:
         result["similarity"] = float(result["similarity"])
 
-        result["review_flags"] = flag_upgrade_passage(
-            result.get("chunk_text")
-        )
+        result["review_flags"] = flag_upgrade_passage(result.get("chunk_text"))
 
     return results
 
@@ -680,7 +643,7 @@ def aggregate_project_scores(report_results):
             grouped[queue_id] = {
                 "best_report": report,
                 "report_count": 0,
-                "flagged_report_count": 0
+                "flagged_report_count": 0,
             }
 
         project = grouped[queue_id]
@@ -692,12 +655,9 @@ def aggregate_project_scores(report_results):
 
         current_best = project["best_report"]
 
-        if (
-            similarity > float(current_best["similarity"])
-            or (
-                similarity == float(current_best["similarity"])
-                and report["document_id"] < current_best["document_id"]
-            )
+        if similarity > float(current_best["similarity"]) or (
+            similarity == float(current_best["similarity"])
+            and report["document_id"] < current_best["document_id"]
         ):
             project["best_report"] = report
 
@@ -709,34 +669,19 @@ def aggregate_project_scores(report_results):
 
         result["report_count"] = project["report_count"]
 
-        result["flagged_report_count"] = (
-            project["flagged_report_count"]
-        )
+        result["flagged_report_count"] = project["flagged_report_count"]
 
         results.append(result)
 
-    results.sort(
-        key=lambda result: (
-            -float(result["similarity"]),
-            result["queue_id"]
-        )
-    )
+    results.sort(key=lambda result: (-float(result["similarity"]), result["queue_id"]))
 
     return results
 
 
-def get_corpus_denominators(
-    conn,
-    fuel_types=None,
-    statuses=None,
-    queue_ids=None
-):
+def get_corpus_denominators(conn, fuel_types=None, statuses=None, queue_ids=None):
     """Count processed reports and eligible research observations."""
 
-    from upgrade_queries import (
-        REINFORCEMENT_HEADING_PATTERN,
-        MIN_SEARCH_WORDS
-    )
+    from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
     query = """
         WITH processed_reports AS MATERIALIZED (
@@ -828,7 +773,7 @@ def get_corpus_denominators(
         "model": EMBEDDING_MODEL,
         "fuel_types": fuel_types or None,
         "statuses": statuses or None,
-        "queue_ids": queue_ids or None
+        "queue_ids": queue_ids or None,
     }
 
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -839,17 +784,14 @@ def get_corpus_denominators(
 
 
 def calculate_cutoff_sensitivity(
-    scored_results,
-    cutoffs=(0.70, 0.75, 0.80, 0.85, 0.90)
+    scored_results, cutoffs=(0.70, 0.75, 0.80, 0.85, 0.90)
 ):
     """Summarize category matches across similarity thresholds."""
 
     cutoffs = sorted(set(float(cutoff) for cutoff in cutoffs))
 
     if any(not -1.0 <= cutoff <= 1.0 for cutoff in cutoffs):
-        raise ValueError(
-            "Cosine similarity cutoffs must be between -1 and 1."
-        )
+        raise ValueError("Cosine similarity cutoffs must be between -1 and 1.")
 
     total_scored = len(scored_results)
 
@@ -858,47 +800,37 @@ def calculate_cutoff_sensitivity(
     for cutoff in cutoffs:
 
         matches = [
-            result
-            for result in scored_results
-            if float(result["similarity"]) >= cutoff
+            result for result in scored_results if float(result["similarity"]) >= cutoff
         ]
 
         matching_count = len(matches)
 
-        flagged_count = sum(
-            bool(result.get("review_flags"))
-            for result in matches
-        )
+        flagged_count = sum(bool(result.get("review_flags")) for result in matches)
 
         unflagged_count = matching_count - flagged_count
 
         below_cutoff = total_scored - matching_count
 
-        matching_rate = (
-            matching_count / total_scored * 100
-            if total_scored else None
-        )
+        matching_rate = matching_count / total_scored * 100 if total_scored else None
 
         unflagged_matching_rate = (
-            unflagged_count / total_scored * 100
-            if total_scored else None
+            unflagged_count / total_scored * 100 if total_scored else None
         )
 
-        flagged_rate = (
-            flagged_count / matching_count * 100
-            if matching_count else None
-        )
+        flagged_rate = flagged_count / matching_count * 100 if matching_count else None
 
-        sensitivity_results.append({
-            "cutoff": cutoff,
-            "total_scored": total_scored,
-            "matching_count": matching_count,
-            "below_cutoff": below_cutoff,
-            "flagged_count": flagged_count,
-            "unflagged_count": unflagged_count,
-            "matching_rate": matching_rate,
-            "unflagged_matching_rate": unflagged_matching_rate,
-            "flagged_rate": flagged_rate
-        })
+        sensitivity_results.append(
+            {
+                "cutoff": cutoff,
+                "total_scored": total_scored,
+                "matching_count": matching_count,
+                "below_cutoff": below_cutoff,
+                "flagged_count": flagged_count,
+                "unflagged_count": unflagged_count,
+                "matching_rate": matching_rate,
+                "unflagged_matching_rate": unflagged_matching_rate,
+                "flagged_rate": flagged_rate,
+            }
+        )
 
     return sensitivity_results

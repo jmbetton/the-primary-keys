@@ -13,20 +13,14 @@ def rank_similar_reports(matches, total_source_chunks, limit=5):
     # Keep the best similarity for each source chunk
     # and candidate document.
     for match in matches:
-        key = (
-            match["source_chunk_id"],
-            match["document_id"]
-        )
+        key = (match["source_chunk_id"], match["document_id"])
 
         similarity = match["similarity"]
 
         if key not in best_matches:
             best_matches[key] = similarity
         else:
-            best_matches[key] = max(
-                best_matches[key],
-                similarity
-            )
+            best_matches[key] = max(best_matches[key], similarity)
 
     # Group matching chunks by document.
     grouped = defaultdict(list)
@@ -41,29 +35,24 @@ def rank_similar_reports(matches, total_source_chunks, limit=5):
 
         matched_chunks = len(similarities)
 
-        average_similarity = (
-            sum(similarities) / matched_chunks
-        )
+        average_similarity = sum(similarities) / matched_chunks
 
-        coverage = (
-            matched_chunks / total_source_chunks
-        )
+        coverage = matched_chunks / total_source_chunks
 
         similarity_score = average_similarity * coverage
 
-        results.append({
-            "document_id": document_id,
-            "matched_chunks": matched_chunks,
-            "average_similarity": average_similarity,
-            "coverage": coverage,
-            "similarity_score": similarity_score
-        })
+        results.append(
+            {
+                "document_id": document_id,
+                "matched_chunks": matched_chunks,
+                "average_similarity": average_similarity,
+                "coverage": coverage,
+                "similarity_score": similarity_score,
+            }
+        )
 
     # Rank reports from highest to lowest similarity.
-    results.sort(
-        key=lambda item: item["similarity_score"],
-        reverse=True
-    )
+    results.sort(key=lambda item: item["similarity_score"], reverse=True)
 
     return results[:limit]
 
@@ -116,7 +105,7 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
     parameters = {
         "document_id": document_id,
         "neighbors": neighbors,
-        "model": EMBEDDING_MODEL
+        "model": EMBEDDING_MODEL,
     }
 
     with conn.cursor() as cursor:
@@ -133,14 +122,12 @@ def get_similar_reports(conn, document_id, limit=5, neighbors=20):
     matches = []
 
     for row in rows:
-        matches.append({
-            "source_chunk_id": row[0],
-            "document_id": row[1],
-            "similarity": float(row[2])
-        })
+        matches.append(
+            {
+                "source_chunk_id": row[0],
+                "document_id": row[1],
+                "similarity": float(row[2]),
+            }
+        )
 
-    return rank_similar_reports(
-        matches,
-        total_source_chunks,
-        limit
-    )
+    return rank_similar_reports(matches, total_source_chunks, limit)
