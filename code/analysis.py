@@ -2,6 +2,13 @@
 
 GitHub Issue #9: Analysis + Charts.
 
+The findings come from the rule-based reader (upgrade_queries.reinforcement_status),
+which reads each report's System Reinforcements section, "None" included. It is the
+same reader behind the dashboard's Network Upgrade Findings. The embedding tags
+(cosine distance below a threshold) are a sensitivity check: vector search cannot
+tell "no upgrades are required" from "upgrades are required", and the tags move
+with the threshold.
+
 Run from the repository root:
     python code/analysis.py
 """
@@ -64,6 +71,24 @@ CATEGORY_LABELS = {
     "breaker": "Circuit Breakers",
     "terminal_equipment": "Terminal Equipment",
 }
+
+
+# Groups of projects in the findings, by what the rule-based reader found.
+# A project can be in more than one group.
+FINDING_GROUPS = {
+    "share": "Pays a share of an upgrade an earlier project caused",
+    "any_upgrade": "Lists any upgrade (caused or share)",
+    "caused": "Caused an upgrade itself",
+    "all": "All projects with a report",
+    "no_upgrades": "No upgrades at all",
+}
+
+FINISHED_OUTCOMES = ["Withdrawn", "Operational"]
+
+SIZE_BANDS = ["0-50 MW", "50-100 MW", "100-250 MW", "250-500 MW", "500+ MW"]
+
+# Subgroup comparisons need at least this many finished projects on each side.
+MIN_SUBGROUP_PROJECTS = 20
 
 
 def parse_args():
@@ -426,13 +451,7 @@ def prepare_subgroups(scores):
         pd.cut(
             mw.where(mw >= 0),
             bins=[0, 50, 100, 250, 500, np.inf],
-            labels=[
-                "0-50 MW",
-                "50-100 MW",
-                "100-250 MW",
-                "250-500 MW",
-                "500+ MW",
-            ],
+            labels=SIZE_BANDS,
             include_lowest=True,
         )
         .astype("string")
@@ -579,13 +598,18 @@ def create_charts(
     subgroups,
     output_dir,
     validation=None,
+    findings_summary=None,
+    findings_comparison=None,
 ):
     """Generate charts addressing the withdrawal research question."""
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Chart 1: Withdrawal rates.
+    if findings_summary is not None:
+        create_findings_charts(findings_summary, findings_comparison, output_dir)
+
+    # Chart 1: Withdrawal rates by embedding tag (sensitivity check).
     comparison = compare_outcomes(overall)
 
     comparison["category_label"] = comparison["category"].map(CATEGORY_LABELS)
@@ -621,7 +645,7 @@ def create_charts(
     fig1 = (
         alt.Chart(
             chart_data,
-            title="Withdrawal Rates by Upgrade Classification",
+            title="Sensitivity Check: Withdrawal Rates by Embedding Tag",
         )
         .mark_bar()
         .encode(
@@ -782,6 +806,154 @@ def create_charts(
     print("Generated updated analysis charts.")
 
 
+def create_findings_charts(findings_summary, findings_comparison, output_dir):
+    """Chart the rule-based findings: withdrawal rate by what the report says,
+    and the upgrade vs. no-upgrade comparison within subgroups."""
+
+    # Findings chart 1: withdrawal rate by what the report says.
+    summary = findings_summary.copy()
+
+    summary["label"] = (
+        summary["withdrawal_pct"].round().astype(int).astype(str)
+        + "% of "
+        + summary["finished_projects"].map("{:,}".format)
+    )
+
+    bars = (
+        alt.Chart(
+            summary,
+            title=alt.Title(
+                "Withdrawal Rate by What the Study Report Says",
+                subtitle="Finished projects (withdrawn or operational)",
+            ),
+        )
+        .mark_bar(color="#2563EB")
+        .encode(
+            y=alt.Y(
+                "group_label:N",
+                title=None,
+                sort=list(FINDING_GROUPS.values()),
+                axis=alt.Axis(labelLimit=400),
+            ),
+            x=alt.X(
+                "withdrawal_pct:Q",
+                title="Withdrawal Rate (%)",
+                scale=alt.Scale(domain=[0, 100]),
+            ),
+            tooltip=[
+                alt.Tooltip("group_label:N", title="Group"),
+                alt.Tooltip("finished_projects:Q", title="Finished projects"),
+                alt.Tooltip("withdrawn:Q", title="Withdrawn"),
+                alt.Tooltip(
+                    "withdrawal_pct:Q", title="Withdrawal Rate (%)", format=".1f"
+                ),
+            ],
+        )
+    )
+
+    labels = bars.mark_text(align="left", dx=4).encode(text="label:N")
+
+    (bars + labels).properties(width=420).save(
+        str(output_dir / "findings_withdrawal_rates.html")
+    )
+
+    # Findings chart 2: upgrade vs. no-upgrade within subgroups.
+    subgroup_titles = {
+        "fuel_type": "Fuel Type",
+        "size_band": "Project Size",
+        "queue_cohort": "Queue Period",
+    }
+
+    comparison = findings_comparison[
+        findings_comparison["subgroup_type"].isin(subgroup_titles)
+        & findings_comparison["enough_projects"]
+    ].copy()
+
+    comparison["subgroup_title"] = comparison["subgroup_type"].map(subgroup_titles)
+
+    chart_data = comparison.melt(
+        id_vars=[
+            "subgroup_title",
+            "subgroup",
+            "upgrades_finished",
+            "no_upgrades_finished",
+            "difference_pp",
+        ],
+        value_vars=["upgrades_withdrawal_pct", "no_upgrades_withdrawal_pct"],
+        var_name="report_says",
+        value_name="withdrawal_pct",
+    )
+
+    chart_data["report_says"] = chart_data["report_says"].map(
+        {
+            "upgrades_withdrawal_pct": "Lists an upgrade",
+            "no_upgrades_withdrawal_pct": "No upgrades",
+        }
+    )
+
+    chart_data["finished_projects"] = np.where(
+        chart_data["report_says"].eq("Lists an upgrade"),
+        chart_data["upgrades_finished"],
+        chart_data["no_upgrades_finished"],
+    )
+
+    fig = (
+        alt.Chart(chart_data)
+        .mark_bar()
+        .encode(
+            x=alt.X(
+                "subgroup:N",
+                title=None,
+                sort=SIZE_BANDS,
+                axis=alt.Axis(labelAngle=-30),
+            ),
+            y=alt.Y(
+                "withdrawal_pct:Q",
+                title="Withdrawal Rate (%)",
+                scale=alt.Scale(domain=[0, 100]),
+            ),
+            color=alt.Color(
+                "report_says:N",
+                title="Report",
+                scale=alt.Scale(
+                    domain=["Lists an upgrade", "No upgrades"],
+                    range=["#D97706", "#2563EB"],
+                ),
+            ),
+            xOffset="report_says:N",
+            tooltip=[
+                alt.Tooltip("subgroup:N", title="Group"),
+                alt.Tooltip("report_says:N", title="Report"),
+                alt.Tooltip(
+                    "withdrawal_pct:Q", title="Withdrawal Rate (%)", format=".1f"
+                ),
+                alt.Tooltip("finished_projects:Q", title="Finished projects"),
+                alt.Tooltip("difference_pp:Q", title="Gap (pp)", format=".1f"),
+            ],
+        )
+        .properties(width=alt.Step(20), height=220)
+        .facet(
+            column=alt.Column(
+                "subgroup_title:N",
+                title=None,
+                sort=list(subgroup_titles.values()),
+            )
+        )
+        .resolve_scale(x="independent")
+        .properties(
+            title=alt.Title(
+                "Withdrawal Rate Within Subgroups",
+                subtitle=(
+                    "Finished projects; groups with fewer than "
+                    f"{MIN_SUBGROUP_PROJECTS} projects on either side are left out"
+                ),
+            )
+        )
+    )
+
+    fig.save(str(output_dir / "findings_by_subgroup.html"))
+
+
 def get_report_projects(conn):
     """Retrieve all projects with at least one processed report."""
 
@@ -846,13 +1018,21 @@ def complete_project_population(projects, scores):
     return completed
 
 
-def export_artifacts(scores, threshold, output_dir, include_logit=False):
-    """Generate reproducible analysis tables and charts."""
+def export_artifacts(scores, findings, threshold, output_dir, include_logit=False):
+    """Generate reproducible analysis tables and charts.
+
+    findings (one row per project, from prepare_findings) gives the headline
+    results; scores (embedding distances) gives the sensitivity check.
+    """
 
     import json
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    findings_summary = summarize_findings(findings)
+
+    findings_comparison = compare_findings_by_subgroup(findings)
 
     scores = add_any_upgrade(scores)
 
@@ -869,6 +1049,9 @@ def export_artifacts(scores, threshold, output_dir, include_logit=False):
     subgroup_comparison = compare_subgroups(subgroup_summary)
 
     tables = {
+        "findings_projects.csv": findings,
+        "findings_summary.csv": findings_summary,
+        "findings_comparison.csv": findings_comparison,
         "project_scores.csv": tagged,
         "outcome_summary.csv": overall,
         "outcome_comparison.csv": comparison,
@@ -885,6 +1068,7 @@ def export_artifacts(scores, threshold, output_dir, include_logit=False):
     tables["withdrawal_sensitivity.csv"] = compare_outcomes(sensitivity)
 
     if include_logit:
+        tables["findings_regression.csv"] = run_findings_regression(findings)
         tables["logistic_regression.csv"] = run_logistic_regression(scores, threshold)
 
     for filename, frame in tables.items():
@@ -898,6 +1082,8 @@ def export_artifacts(scores, threshold, output_dir, include_logit=False):
         subgroup_comparison,
         output_dir,
         validation=tables.get("rule_based_validation.csv"),
+        findings_summary=findings_summary,
+        findings_comparison=findings_comparison,
     )
 
     metadata = {
@@ -912,7 +1098,11 @@ def export_artifacts(scores, threshold, output_dir, include_logit=False):
         "classification_rule": "distance < threshold",
         "prevalence_denominator": "determinate classifications",
         "primary_outcome": "withdrawal among withdrawn and operational projects",
-        "primary_comparison": "tagged versus untagged withdrawal rates",
+        "primary_comparison": (
+            "withdrawal rates of projects whose report lists any upgrade versus"
+            " projects whose report says there are none (rule-based reader)"
+        ),
+        "embedding_tags": "sensitivity check against the rule-based reader",
         "any_upgrade_definition": "tagged in at least one upgrade category",
         "threshold_status": "provisional",
         "rule_based_validation": "general reinforcement status, not category-specific ground truth",
@@ -931,16 +1121,51 @@ def export_artifacts(scores, threshold, output_dir, include_logit=False):
     print(f"Analysis artifacts saved to {output_dir}")
 
 
-def classify_rule_based_reports(reports):
-    """Aggregate rule-based reinforcement findings by project."""
+def combine_report_findings(values):
+    """Combine one project's answers across its reports.
 
-    records = []
+    True if any report says True, None if any report is unclear, otherwise False.
+    This is the rule the dashboard's Network Upgrade Findings uses.
+    """
+
+    if True in values:
+        return True
+
+    if not values or None in values:
+        return None
+
+    return False
+
+
+def classify_rule_based_reports(reports):
+    """Aggregate rule-based reinforcement findings by project.
+
+    Returns one row per project with:
+    - rule_caused: the project caused an upgrade (True, False, or None if unclear)
+    - rule_share: the project pays a share of an earlier project's upgrade
+    - rule_based_status: "Upgrades" if either is True, "No upgrades" if both are
+      False, otherwise "Unclear"
+    - rule_report_count: the number of reports read
+    """
+
+    projects = {}
 
     for report in reports:
         status = reinforcement_status(report["queue_id"], report["full_text"] or "")
 
-        caused = status.get("caused")
-        share = status.get("share")
+        project = projects.setdefault(
+            report["queue_id"],
+            {"caused": [], "share": []},
+        )
+
+        project["caused"].append(status.get("caused"))
+        project["share"].append(status.get("share"))
+
+    records = []
+
+    for queue_id, project in projects.items():
+        caused = combine_report_findings(project["caused"])
+        share = combine_report_findings(project["share"])
 
         if caused is True or share is True:
             classification = "Upgrades"
@@ -951,34 +1176,23 @@ def classify_rule_based_reports(reports):
 
         records.append(
             {
-                "queue_id": report["queue_id"],
-                "report_rule_status": classification,
+                "queue_id": queue_id,
+                "rule_caused": caused,
+                "rule_share": share,
+                "rule_based_status": classification,
+                "rule_report_count": len(project["caused"]),
             }
         )
 
-    if not records:
-        return pd.DataFrame(
-            columns=[
-                "queue_id",
-                "rule_based_status",
-                "rule_report_count",
-            ]
-        )
-
-    reports_df = pd.DataFrame(records)
-
-    def aggregate_status(values):
-        if values.eq("Upgrades").any():
-            return "Upgrades"
-
-        if values.eq("No upgrades").all():
-            return "No upgrades"
-
-        return "Unclear"
-
-    return reports_df.groupby("queue_id", as_index=False).agg(
-        rule_based_status=("report_rule_status", aggregate_status),
-        rule_report_count=("report_rule_status", "size"),
+    return pd.DataFrame(
+        records,
+        columns=[
+            "queue_id",
+            "rule_caused",
+            "rule_share",
+            "rule_based_status",
+            "rule_report_count",
+        ],
     )
 
 
@@ -992,6 +1206,7 @@ def get_rule_based_classifications(conn):
             full_text
         FROM documents
         WHERE status = 'processed'
+            AND full_text IS NOT NULL
         ORDER BY queue_id, document_id;
     """
 
@@ -1000,6 +1215,212 @@ def get_rule_based_classifications(conn):
         reports = cursor.fetchall()
 
     return classify_rule_based_reports(reports)
+
+
+def prepare_findings(projects, rules):
+    """Build one row per project with a report: its outcome, the rule-based
+    answers and the subgroup columns (fuel type, size band, queue cohort)."""
+
+    findings = projects.merge(rules, on="queue_id", how="left", validate="one_to_one")
+
+    findings["rule_based_status"] = findings["rule_based_status"].fillna("Unclear")
+
+    findings["rule_report_count"] = findings["rule_report_count"].fillna(0).astype(int)
+
+    for column in ["rule_caused", "rule_share"]:
+        findings[column] = findings[column].astype("boolean")
+
+    return prepare_subgroups(classify_outcomes(findings))
+
+
+def in_finding_group(findings, group):
+    """Return a True/False mask of the projects in one of FINDING_GROUPS."""
+
+    if group == "share":
+        return findings["rule_share"].fillna(False).astype(bool)
+
+    if group == "caused":
+        return findings["rule_caused"].fillna(False).astype(bool)
+
+    if group == "any_upgrade":
+        return findings["rule_based_status"].eq("Upgrades")
+
+    if group == "no_upgrades":
+        return findings["rule_based_status"].eq("No upgrades")
+
+    return pd.Series(True, index=findings.index)
+
+
+def summarize_findings(findings):
+    """Withdrawal rate of finished projects in each of FINDING_GROUPS."""
+
+    finished = findings[findings["outcome"].isin(FINISHED_OUTCOMES)]
+
+    rows = []
+
+    for group, label in FINDING_GROUPS.items():
+        subset = finished[in_finding_group(finished, group)]
+
+        total = len(subset)
+        withdrawn = int(subset["outcome"].eq("Withdrawn").sum())
+
+        rows.append(
+            {
+                "group": group,
+                "group_label": label,
+                "finished_projects": total,
+                "withdrawn": withdrawn,
+                "operational": total - withdrawn,
+                "withdrawal_pct": 100 * withdrawn / total if total else np.nan,
+            }
+        )
+
+    return pd.DataFrame(rows)
+
+
+def two_proportion_test(withdrawn_a, total_a, withdrawn_b, total_b):
+    """Return the difference in withdrawal rates (percentage points) and its
+    z statistic, using the pooled standard error."""
+
+    if total_a == 0 or total_b == 0:
+        return np.nan, np.nan
+
+    rate_a = withdrawn_a / total_a
+    rate_b = withdrawn_b / total_b
+
+    pooled = (withdrawn_a + withdrawn_b) / (total_a + total_b)
+
+    standard_error = np.sqrt(pooled * (1 - pooled) * (1 / total_a + 1 / total_b))
+
+    if standard_error == 0:
+        return (rate_a - rate_b) * 100, np.nan
+
+    return (rate_a - rate_b) * 100, (rate_a - rate_b) / standard_error
+
+
+def compare_upgrade_groups(finished):
+    """Compare withdrawal among finished projects whose report lists any upgrade
+    with those whose report says there are none."""
+
+    upgrades = finished[in_finding_group(finished, "any_upgrade")]
+    no_upgrades = finished[in_finding_group(finished, "no_upgrades")]
+
+    upgrades_total = len(upgrades)
+    upgrades_withdrawn = int(upgrades["outcome"].eq("Withdrawn").sum())
+
+    none_total = len(no_upgrades)
+    none_withdrawn = int(no_upgrades["outcome"].eq("Withdrawn").sum())
+
+    difference_pp, z_statistic = two_proportion_test(
+        upgrades_withdrawn, upgrades_total, none_withdrawn, none_total
+    )
+
+    return {
+        "upgrades_finished": upgrades_total,
+        "upgrades_withdrawn": upgrades_withdrawn,
+        "upgrades_withdrawal_pct": (
+            100 * upgrades_withdrawn / upgrades_total if upgrades_total else np.nan
+        ),
+        "no_upgrades_finished": none_total,
+        "no_upgrades_withdrawn": none_withdrawn,
+        "no_upgrades_withdrawal_pct": (
+            100 * none_withdrawn / none_total if none_total else np.nan
+        ),
+        "difference_pp": difference_pp,
+        "z_statistic": z_statistic,
+    }
+
+
+def compare_findings_by_subgroup(findings):
+    """Compare upgrade vs. no-upgrade withdrawal rates overall and within each
+    fuel type, size band and queue cohort.
+
+    enough_projects is False when either side has fewer than
+    MIN_SUBGROUP_PROJECTS finished projects; the charts leave those out.
+    """
+
+    finished = findings[findings["outcome"].isin(FINISHED_OUTCOMES)]
+
+    rows = [
+        {
+            "subgroup_type": "all",
+            "subgroup": "All projects",
+            **compare_upgrade_groups(finished),
+        }
+    ]
+
+    for column in ["fuel_type", "size_band", "queue_cohort"]:
+        for group, subset in finished.groupby(column, observed=True):
+            rows.append(
+                {
+                    "subgroup_type": column,
+                    "subgroup": group,
+                    **compare_upgrade_groups(subset),
+                }
+            )
+
+    comparison = pd.DataFrame(rows)
+
+    comparison["enough_projects"] = comparison["upgrades_finished"].ge(
+        MIN_SUBGROUP_PROJECTS
+    ) & comparison["no_upgrades_finished"].ge(MIN_SUBGROUP_PROJECTS)
+
+    return comparison
+
+
+def run_findings_regression(findings):
+    """Logistic regression of withdrawal on the report listing any upgrade,
+    controlling for project size, fuel type and queue year.
+
+    Uses finished projects whose report was read as "Upgrades" or "No upgrades".
+    """
+
+    import statsmodels.formula.api as smf
+
+    data = findings[
+        findings["outcome"].isin(FINISHED_OUTCOMES)
+        & findings["rule_based_status"].isin(["Upgrades", "No upgrades"])
+    ].copy()
+
+    data["withdrawn"] = data["outcome"].eq("Withdrawn").astype(int)
+    data["upgrade"] = data["rule_based_status"].eq("Upgrades").astype(int)
+    data["mw"] = pd.to_numeric(data["mw_1"], errors="coerce")
+    data["year"] = pd.to_numeric(data["q_year"], errors="coerce")
+
+    data = data.dropna(subset=["mw", "year"])
+    data = data[(data["mw"] >= 0) & (data["fuel_type"] != "Unknown")].copy()
+    data["log_mw"] = np.log1p(data["mw"])
+
+    # Fuel types with few projects (Offshore Wind: 16, all withdrawn) have no
+    # finite estimate, so the model cannot converge. Pool them into "Other".
+    fuel_counts = data["fuel_type"].value_counts()
+    small_fuels = fuel_counts[fuel_counts < MIN_SUBGROUP_PROJECTS].index
+    data["fuel_type"] = data["fuel_type"].where(
+        ~data["fuel_type"].isin(small_fuels), "Other"
+    )
+
+    model = smf.logit(
+        formula="withdrawn ~ upgrade + log_mw + C(fuel_type) + year",
+        data=data,
+    ).fit(disp=False, maxiter=200)
+
+    confidence = model.conf_int().loc["upgrade"]
+
+    return pd.DataFrame(
+        [
+            {
+                "observations": int(model.nobs),
+                "converged": bool(model.mle_retvals.get("converged", False)),
+                "coefficient": model.params["upgrade"],
+                "standard_error": model.bse["upgrade"],
+                "odds_ratio": np.exp(model.params["upgrade"]),
+                "ci_lower": np.exp(confidence.iloc[0]),
+                "ci_upper": np.exp(confidence.iloc[1]),
+                "p_value": model.pvalues["upgrade"],
+                "pseudo_r_squared": model.prsquared,
+            }
+        ]
+    )
 
 
 def validate_thresholds(scores, selected_threshold=None):
@@ -1041,6 +1462,29 @@ def validate_thresholds(scores, selected_threshold=None):
         results.append(summary)
 
     return pd.concat(results, ignore_index=True)
+
+
+def print_findings(findings):
+    """Print the headline findings table and the upgrade vs. no-upgrade gap."""
+
+    summary = summarize_findings(findings)
+
+    print("\nFindings (finished projects, rule-based reader):")
+
+    for row in summary.itertuples():
+        print(
+            f"  {row.group_label}: {row.withdrawn:,} of "
+            f"{row.finished_projects:,} withdrew ({row.withdrawal_pct:.0f}%)"
+        )
+
+    finished = findings[findings["outcome"].isin(FINISHED_OUTCOMES)]
+
+    gap = compare_upgrade_groups(finished)
+
+    print(
+        f"  Gap, any upgrade vs. none: {gap['difference_pp']:.1f} points"
+        f" (z = {gap['z_statistic']:.1f})\n"
+    )
 
 
 def main():
@@ -1085,13 +1529,28 @@ def main():
         print("Classifying reinforcement sections...")
         rules = get_rule_based_classifications(conn)
 
-    scores = scores.merge(rules, on="queue_id", how="left", validate="many_to_one")
+    findings = prepare_findings(projects, rules)
+
+    print_findings(findings)
+
+    scores = scores.merge(
+        rules[["queue_id", "rule_based_status", "rule_report_count"]],
+        on="queue_id",
+        how="left",
+        validate="many_to_one",
+    )
 
     scores["rule_based_status"] = scores["rule_based_status"].fillna("Unclear")
 
     scores["rule_report_count"] = scores["rule_report_count"].fillna(0).astype(int)
 
-    export_artifacts(scores, args.threshold, args.output_dir, include_logit=args.logit)
+    export_artifacts(
+        scores,
+        findings,
+        args.threshold,
+        args.output_dir,
+        include_logit=args.logit,
+    )
 
     print("\nAnalysis completed successfully.")
 
