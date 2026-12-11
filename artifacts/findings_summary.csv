@@ -1,0 +1,6 @@
+group,group_label,finished_projects,withdrawn,operational,withdrawal_pct
+share,Pays a share of an upgrade an earlier project caused,141,128,13,90.78014184397163
+any_upgrade,Lists any upgrade (caused or share),371,293,78,78.97574123989219
+caused,Caused an upgrade itself,284,213,71,75.0
+all,All projects with a report,2272,1575,697,69.32218309859155
+no_upgrades,No upgrades at all,1501,1003,498,66.82211858760826

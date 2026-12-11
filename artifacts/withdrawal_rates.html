@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    #vis.vega-embed {
+      width: 100%;
+      display: flex;
+    }
+
+    #vis.vega-embed details,
+    #vis.vega-embed details summary {
+      position: relative;
+    }
+  </style>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/vega@6"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/vega-lite@6.4.1"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/vega-embed@7"></script>
+</head>
+<body>
+  <div id="vis"></div>
+  <script>
+    (function(vegaEmbed) {
+      var spec = {"config": {"view": {"continuousWidth": 300, "continuousHeight": 300}}, "data": {"name": "data-2c9c62e45fbd5314a324aa8e384e6e51"}, "mark": {"type": "bar"}, "encoding": {"color": {"field": "classification", "scale": {"domain": ["Tagged", "Untagged"], "range": ["#D97706", "#2563EB"]}, "title": "Embedding Classification", "type": "nominal"}, "tooltip": [{"field": "category_label", "title": "Upgrade Category", "type": "nominal"}, {"field": "classification", "title": "Embedding Classification", "type": "nominal"}, {"field": "withdrawal_pct", "title": "Withdrawal Rate (%)", "type": "quantitative"}, {"field": "group_projects", "title": "Projects in Group", "type": "quantitative"}], "x": {"field": "category_label", "sort": ["Any Upgrade", "Transmission Line Rebuild", "Transformer / Substation", "Circuit Breakers", "Terminal Equipment"], "title": "Upgrade Category", "type": "nominal"}, "xOffset": {"field": "classification", "type": "nominal"}, "y": {"field": "withdrawal_pct", "scale": {"domain": [0, 100]}, "title": "Withdrawal Rate (%)", "type": "quantitative"}}, "title": "Sensitivity Check: Withdrawal Rates by Embedding Tag", "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json", "datasets": {"data-2c9c62e45fbd5314a324aa8e384e6e51": [{"category": "any_upgrade", "category_label": "Any Upgrade", "tagged_total": 331, "untagged_total": 1546, "classification": "Tagged", "withdrawal_pct": 82.77945619335347, "group_projects": 331}, {"category": "breaker", "category_label": "Circuit Breakers", "tagged_total": 23, "untagged_total": 1854, "classification": "Tagged", "withdrawal_pct": 73.91304347826086, "group_projects": 23}, {"category": "line_rebuild", "category_label": "Transmission Line Rebuild", "tagged_total": 311, "untagged_total": 1566, "classification": "Tagged", "withdrawal_pct": 83.60128617363344, "group_projects": 311}, {"category": "terminal_equipment", "category_label": "Terminal Equipment", "tagged_total": 0, "untagged_total": 1877, "classification": "Tagged", "withdrawal_pct": null, "group_projects": 0}, {"category": "transformer_substation", "category_label": "Transformer / Substation", "tagged_total": 59, "untagged_total": 1818, "classification": "Tagged", "withdrawal_pct": 79.66101694915254, "group_projects": 59}, {"category": "any_upgrade", "category_label": "Any Upgrade", "tagged_total": 331, "untagged_total": 1546, "classification": "Untagged", "withdrawal_pct": 67.01164294954722, "group_projects": 1546}, {"category": "breaker", "category_label": "Circuit Breakers", "tagged_total": 23, "untagged_total": 1854, "classification": "Untagged", "withdrawal_pct": 69.7411003236246, "group_projects": 1854}, {"category": "line_rebuild", "category_label": "Transmission Line Rebuild", "tagged_total": 311, "untagged_total": 1566, "classification": "Untagged", "withdrawal_pct": 67.04980842911877, "group_projects": 1566}, {"category": "terminal_equipment", "category_label": "Terminal Equipment", "tagged_total": 0, "untagged_total": 1877, "classification": "Untagged", "withdrawal_pct": 69.79222163026105, "group_projects": 1877}, {"category": "transformer_substation", "category_label": "Transformer / Substation", "tagged_total": 59, "untagged_total": 1818, "classification": "Untagged", "withdrawal_pct": 69.47194719471948, "group_projects": 1818}]}};
+      var embedOpt = {"mode": "vega-lite"};
+
+      function showError(el, error){
+          el.innerHTML = ('<div style="color:red;">'
+                          + '<p>JavaScript Error: ' + error.message + '</p>'
+                          + "<p>This usually means there's a typo in your chart specification. "
+                          + "See the javascript console for the full traceback.</p>"
+                          + '</div>');
+          throw error;
+      }
+      const el = document.getElementById('vis');
+      vegaEmbed("#vis", spec, embedOpt)
+        .catch(error => showError(el, error));
+    })(vegaEmbed);
+
+  </script>
+</body>
+</html>
