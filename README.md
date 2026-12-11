@@ -51,9 +51,9 @@ All required packages are listed in `requirements.txt`. The project has three en
 
 ### Setup
 
-Running the project requires Python 3.12, [Docker](https://docs.docker.com/get-docker/), [Tesseract OCR](https://tesseract-ocr.github.io/tessdoc/Installation.html), and a Google Cloud project with the Vertex AI API enabled. Sign in to Google Cloud with `gcloud auth application-default login`, then install the packages with `pip install -r requirements.txt`.
+Running the project requires Python 3.12, Docker, Tesseract OCR, and a Google Cloud project with the Vertex AI API enabled. Sign in to Google Cloud with `gcloud auth application-default login`, then install the packages with `pip install -r requirements.txt`.
 
-Copy `.env.example` to `.env` and fill in the database settings (any name, user and password you choose, with `DB_HOST=localhost` and `DB_PORT=5432`), your Google Cloud project ID and region, `EMBEDDING_MODEL=gemini-embedding-001`, and `REPORTS_LOCATION=data/raw/reports`. The `.env` file holds credentials and is git-ignored. Start the local Postgres + pgvector database and create the tables with:
+Copy `.env.example` to `.env` and fill in the database settings (any name, user and password you choose, with `DB_HOST=localhost` and `DB_PORT=5432`), Google Cloud project ID and region, `EMBEDDING_MODEL=gemini-embedding-001`, and `REPORTS_LOCATION=data/raw/reports`. Start the local Postgres + pgvector database and create the tables with:
 
 ```bash
 docker compose up -d
