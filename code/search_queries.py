@@ -2,6 +2,11 @@
 
 from psycopg.rows import dict_row
 from upgrade_filters import flag_upgrade_passage
+from upgrade_queries import (
+    MIN_SEARCH_WORDS,
+    REINFORCEMENT_HEADING_PATTERN,
+    reinforcement_status,
+)
 from embed_chunks import EMBEDDING_MODEL
 
 HNSW_SETTINGS_SQL = (
@@ -275,8 +280,6 @@ def get_reinforcement_findings(conn, fuel_types=None, statuses=None, queue_ids=N
     """Read each project's reports for upgrades it caused or shares in; return one
     dict per project with "caused" and "share" set to True, False or None."""
 
-    from upgrade_queries import reinforcement_status
-
     query = """
         SELECT
             d.queue_id,
@@ -357,8 +360,6 @@ def search_upgrade_category(
 ):
     """Find each project's reinforcement-section passage closest to any category
     embedding; return up to limit rows with similarity and review flags."""
-
-    from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
     if limit <= 0:
         return []
@@ -519,8 +520,6 @@ def score_upgrade_corpus(
 ):
     """Score every eligible report by its reinforcement passage closest to the
     category embeddings (exact search); return one row per report with flags."""
-
-    from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
     if not query_embeddings:
         return []
@@ -687,8 +686,6 @@ def aggregate_project_scores(report_results):
 def get_corpus_denominators(conn, fuel_types=None, statuses=None, queue_ids=None):
     """Return counts of processed reports, reports with reinforcement sections,
     and eligible (searchable) reports and projects."""
-
-    from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
     query = """
         WITH processed_reports AS MATERIALIZED (
