@@ -11,6 +11,15 @@ Reports name the reinforcement sections in two ways:
   share of upgrades that earlier projects caused
 - newer reports have one numbered "System Reinforcements" section with a table that
   holds both, one row per upgrade
+
+How a section is read (from documents.full_text, not vector search):
+- "None", "Not applicable" or "There are no ..." with no dollar amounts: no upgrade
+- caused: an older "New System Reinforcements" section that lists anything, or in a
+  newer table "is the driver for this" or the project's own row at 100%
+- share: the project's own row in a cost table at between 0% and 100%; "does not
+  receive cost allocation" or no nonzero dollar amount means no share
+- across a report's sections, each answer is True if any section says so, None if
+  none answers it or any is unclear (check by hand), else False
 """
 
 import re
@@ -60,12 +69,8 @@ REINFORCEMENT_HEADING_PATTERN = "%system reinforcements%"
 
 
 def section_kind(heading):
-    """Return CAUSED, SHARE or COMBINED for a reinforcement section heading, or
-    None for any other section.
-
-    The section number is ignored, so "12.6 System Reinforcements" and "System
-    Reinforcements" are the same kind.
-    """
+    """Return CAUSED, SHARE or COMBINED for a reinforcement section heading (its
+    number ignored), or None for any other section."""
     if not heading:
         return None
     title = SECTION_NUMBER.sub("", heading).strip().lower()
@@ -96,13 +101,8 @@ NONZERO_DOLLARS = re.compile(r"\$\s?[1-9]")
 
 
 def page_header_lines(full_text):
-    """Return the set of running page-header lines in a report.
-
-    A header line is one that appears among the first HEADER_LINES lines of at
-    least MIN_HEADER_REPEATS pages, such as "PJMDOCS-# 709561v1" or
-    "AG1-137: HARRISONBURG 230 KV". Answers such as "None" never count, even if
-    a section happens to start at the top of several pages.
-    """
+    """Return the set of running page-header lines in a report's full text: lines near
+    the top of at least MIN_HEADER_REPEATS pages, never answers such as "None"."""
     counts = {}
     for page in full_text.split(PAGE_SEPARATOR):
         top_lines = []
@@ -123,8 +123,7 @@ def page_header_lines(full_text):
 
 def clean_section_text(body, header_lines):
     """Return a section body on one line, without page headers, copyright lines,
-    bare page numbers or PJM's leading "(...)" description of the section.
-    """
+    bare page numbers or PJM's leading "(...)" description of the section."""
     kept = []
     for line in body.splitlines():
         text = " ".join(line.split())
@@ -142,30 +141,15 @@ def clean_section_text(body, header_lines):
 
 
 def own_cost_shares(text, queue_id):
-    """Return the percentages in the cost tables' rows for this project.
-
-    Rows look like "AE1-072 10.23 7.57% $2,328,614" or "AD2-038 34.5 MW 14.4%
-    $7,957,585": queue ID, MW, share.
-    """
+    """Return the share percentages in this project's own cost-table rows, e.g.
+    "AE1-072 10.23 7.57% $2,328,614" (queue ID, MW, share) gives 7.57."""
     row = re.compile(re.escape(queue_id) + r"\s+[\d.]+\s*(?:MW\s+)?([\d.]+)\s*%")
     return [float(match.group(1)) for match in row.finditer(text)]
 
 
 def section_findings(kind, text, queue_id):
-    """Read one reinforcement section and return what it says about this project.
-
-    Returns a dict with "caused" and/or "share" (only what this kind of section can
-    tell). Each value is True, False, or None when the section is unclear:
-    - a section that starts with "None", "Not applicable", "There are no ..." and
-      has no dollar amounts means no upgrades
-    - caused: an older "New System Reinforcements" section that lists anything;
-      in the newer tables, "is the driver for this ..." or the project's own row
-      at 100%
-    - share: the project's own row in a cost table with a share between 0% and
-      100% ("AE1-072 10.23 7.57% $2,328,614"); "does not receive cost
-      allocation" or "do not get cost allocated" means no share
-    - when the project has rows in a cost table, those rows decide both answers
-    """
+    """Apply the module's reading rules to one section's text; return a dict with
+    "caused" and/or "share" (what this kind can tell), each True, False or None."""
     if SAYS_NONE.match(text) and "$" not in text:
         if kind == CAUSED:
             return {"caused": False}
@@ -201,19 +185,8 @@ def section_findings(kind, text, queue_id):
 
 
 def reinforcement_status(queue_id, full_text):
-    """Say whether a report lists network upgrades for its project.
-
-    Returns {"caused": ..., "share": ...}:
-    - caused: True if the report lists an upgrade this project caused
-    - share: True if the project pays part of an upgrade an earlier project caused
-    Each is True if any reinforcement section says so, None if no section answers
-    it or any section is unclear (check those reports by hand), and False only
-    when every section says there is none or lists upgrades at $0 for this project.
-
-    This reads documents.full_text with the chunker's own section split, not
-    vector search, so "None" is read as "no upgrade". It does not use
-    is_boilerplate or word_count, which are for search only.
-    """
+    """Read every reinforcement section of a report's full text; return a dict with
+    "caused" and "share", each True, False or None by the module's rules."""
     header_lines = page_header_lines(full_text)
     findings = {"caused": [], "share": []}
     for heading, body_start, body_end in find_sections(full_text):

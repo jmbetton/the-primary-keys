@@ -27,12 +27,8 @@ REQUIRED_SETTINGS = ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"]
 
 
 def get_connection(register_vector_type=True):
-    """Open a connection to Postgres using the DB_* settings.
-
-    Set register_vector_type=False before the vector extension exists (for example
-    when running sql/schema.sql on an empty database): registering the pgvector
-    type fails until CREATE EXTENSION vector has run.
-    """
+    """Open and return a Postgres connection from the DB_* settings; pass
+    register_vector_type=False before the vector extension exists."""
     missing = [name for name in REQUIRED_SETTINGS if not os.getenv(name)]
     if missing:
         raise RuntimeError(f"Missing database settings in .env: {', '.join(missing)}")

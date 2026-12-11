@@ -4,6 +4,8 @@ from embed_chunks import EMBEDDING_MODEL
 
 
 def rank_similar_reports(matches, total_source_chunks, limit=5):
+    """Rank reports by their passage matches to a source report of total_source_chunks
+    passages (average similarity x coverage); return the top `limit`, best first."""
 
     if total_source_chunks <= 0:
         return []
@@ -58,6 +60,8 @@ def rank_similar_reports(matches, total_source_chunks, limit=5):
 
 
 def get_similar_reports(conn, document_id, limit=5, neighbors=20):
+    """Find the `neighbors` closest passages in other reports for each passage of a
+    report; return the top `limit` similar reports, best first."""
 
     if limit <= 0 or neighbors <= 0:
         return []

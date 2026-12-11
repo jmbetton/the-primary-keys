@@ -44,11 +44,7 @@ ON chunks USING hnsw (embedding vector_cosine_ops)
 
 @functools.cache
 def get_client():
-    """Return one Vertex AI client for the whole run.
-
-    The client retries rate-limit and server errors itself, waiting longer after
-    each failed attempt.
-    """
+    """Return the shared Vertex AI client (it retries rate-limit and server errors)."""
     retry_options = types.HttpRetryOptions(
         attempts=RETRY_ATTEMPTS,
         http_status_codes=RETRY_STATUS_CODES,
@@ -62,12 +58,8 @@ def get_client():
 
 
 def request_embeddings(texts, task, auto_truncate):
-    """Send one batch of texts to Vertex AI and return the vectors in order.
-
-    With auto_truncate=False, Vertex rejects the batch if any text is over the
-    model's token limit (2,048 tokens for gemini-embedding-001) instead of cutting
-    it silently.
-    """
+    """Send one batch of texts to Vertex AI and return their vectors in order;
+    with auto_truncate=False, a text over the token limit makes the batch fail."""
     config = types.EmbedContentConfig(
         task_type=task,
         output_dimensionality=EMBEDDING_DIMS,
@@ -82,16 +74,8 @@ def request_embeddings(texts, task, auto_truncate):
 
 
 def embed_texts(texts, task):
-    """Embed a list of texts and return one vector (a list of floats) per text.
-
-    task is DOCUMENT_TASK for report chunks or QUERY_TASK for search queries. The
-    vectors come back in the same order as the texts.
-
-    Truncation check: each batch is first sent with truncation off. If Vertex says
-    a text is too long, its message (which texts, how many tokens) is printed as a
-    warning and the batch is sent again with truncation on, so the run continues
-    and the too-long chunks can be found and fixed in the chunker later.
-    """
+    """Embed texts in batches for a task (DOCUMENT_TASK or QUERY_TASK); return one
+    vector per text, cutting over-long texts with a warning."""
     vectors = []
     for start in range(0, len(texts), BATCH_SIZE):
         batch = texts[start : start + BATCH_SIZE]
@@ -110,17 +94,12 @@ def embed_texts(texts, task):
 
 
 def embed_query(query):
-    """Embed one search query, for the dashboard and the analysis."""
+    """Return the vector for one search query."""
     return embed_texts([query], QUERY_TASK)[0]
 
 
 def create_vector_index(connection):
-    """Build the HNSW index on chunks.embedding if it does not exist yet.
-
-    Run it after the backlog is loaded: building the index once over all rows is
-    faster than updating it row by row. It uses cosine distance, the same distance
-    the searches use (the <=> operator).
-    """
+    """Build the HNSW cosine-distance index on chunks.embedding if it does not exist."""
     with connection.cursor() as cursor:
         cursor.execute(CREATE_VECTOR_INDEX_SQL)
     connection.commit()

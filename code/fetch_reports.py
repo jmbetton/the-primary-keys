@@ -52,7 +52,7 @@ EXPECTED_CONTENT = {
 
 
 def make_session():
-    """HTTP session that retries temporary errors (timeouts, 429, 5xx) with backoff."""
+    """Return an HTTP session that retries temporary errors (timeouts, 429, 5xx)."""
     retry = Retry(
         total=4,
         backoff_factor=2,
@@ -66,7 +66,7 @@ def make_session():
 
 
 def queue_key(queue):
-    """Sort key for a queue name: W1 < Z2 < AA1 < AD2 < AG1. None if not a queue."""
+    """Return a sort key for a queue name (W1 < Z2 < AA1 < AG1), or None if not one."""
     match = re.fullmatch(r"([A-Z]+)(\d+)", queue)
     if not match:
         return None
@@ -75,7 +75,7 @@ def queue_key(queue):
 
 
 def in_queue_range(q_id):
-    """True if a queue ID like "AD2-038" is in FIRST_QUEUE-LAST_QUEUE."""
+    """Return True if a queue ID like "AD2-038" is in FIRST_QUEUE-LAST_QUEUE."""
     key = queue_key(q_id.split("-")[0])
     return key is not None and queue_key(FIRST_QUEUE) <= key <= queue_key(LAST_QUEUE)
 
@@ -95,7 +95,7 @@ def read_report_links(session):
 
 
 def read_queue_ids():
-    """Queue IDs in our projects table within the queue range, in queue order."""
+    """Return the projects table's queue IDs within the queue range, in queue order."""
     with get_connection(register_vector_type=False) as connection:
         rows = connection.execute("SELECT q_id FROM projects").fetchall()
     q_ids = [q_id for (q_id,) in rows if in_queue_range(q_id)]
@@ -103,12 +103,8 @@ def read_queue_ids():
 
 
 def plan_downloads(q_ids, links):
-    """Match our queue IDs to report links.
-
-    Returns (reports, counts): reports is a list of (q_id, url, file_name); counts
-    records projects without a report link, with a non-standard link (not in the
-    impact_studies folder) and with a file already claimed by another project.
-    """
+    """Match queue IDs to report links; return (q_id, url, file_name) reports and
+    counts of projects with no link, a non-standard link or a shared file."""
     counts = Counter()
     by_file = {}
     for q_id in q_ids:
@@ -136,13 +132,14 @@ def plan_downloads(q_ids, links):
 
 
 def last_modified(response):
-    """PJM's Last-Modified header as a datetime, or None."""
+    """Return a response's Last-Modified header as a datetime, or None."""
     value = response.headers.get("Last-Modified")
     return parsedate_to_datetime(value) if value else None
 
 
 def needs_download(stored, remote_modified):
-    """Return "new", "changed" or None (stored copy is current)."""
+    """Compare stored metadata with PJM's Last-Modified date; return "new",
+    "changed" or None (stored copy is current)."""
     if stored is None:
         return "new"
     stored_value = stored.get("source_last_modified")
@@ -154,7 +151,7 @@ def needs_download(stored, remote_modified):
 
 
 def check_content(file_name, response):
-    """Raise if PJM sent something other than the expected report (e.g. an error page)."""
+    """Raise ValueError if a response is not the expected report (e.g. error page)."""
     suffix = "." + file_name.rsplit(".", 1)[-1].lower()
     content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
     if content_type != EXPECTED_CONTENT[suffix]:
@@ -164,7 +161,8 @@ def check_content(file_name, response):
 
 
 def fetch_report(session, q_id, url, file_name):
-    """Check one report and download it if needed. Returns its outcome."""
+    """Check one report with a HEAD request and download it if new or changed;
+    return the outcome ("new", "changed", "unchanged" or "missing on PJM")."""
     head = session.head(url, allow_redirects=True, timeout=TIMEOUT_SECONDS)
     if head.status_code == 404:
         return "missing on PJM"
@@ -192,7 +190,8 @@ def fetch_report(session, q_id, url, file_name):
 
 
 def run(limit=None):
-    """Check the reports (the first `limit`, if given) and download what's needed."""
+    """Check the reports (the first limit, if given), download what is needed and
+    print a summary of outcomes."""
     session = make_session()
     links = read_report_links(session)
     q_ids = read_queue_ids()
@@ -232,6 +231,7 @@ def run(limit=None):
 
 
 def main():
+    """Read --limit from the command line and run the fetch."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--limit", type=int, help="only check the first N reports")
     args = parser.parse_args()

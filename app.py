@@ -26,6 +26,7 @@ st.sidebar.header("Project Filters")
 
 @st.cache_data(ttl=300, show_spinner=False)
 def load_filter_options():
+    """Return the dashboard's filter choices (fuel types, statuses, queue IDs)."""
     with get_connection() as conn:
         return get_filter_options(conn)
 
@@ -39,6 +40,7 @@ except Exception:
 
 
 def reset_filters():
+    """Clear the three sidebar filters and any saved search results."""
     st.session_state["fuel_filter"] = []
     st.session_state["status_filter"] = []
     st.session_state["queue_filter"] = []
@@ -71,12 +73,15 @@ st.sidebar.caption("Filters apply when you run a search.")
 # Cache query embeddings.
 @st.cache_data(show_spinner=False)
 def cached_query_embedding(query):
+    """Return the embedding vector for a search query, cached across reruns."""
     return embed_query(query)
 
 
 # Report review popup.
 @st.dialog("Report Review", width="large")
 def show_report(result):
+    """Draw the popup for a search result: project details, full report text with the
+    matched passage highlighted, and the top 5 similar reports."""
 
     try:
         with get_connection() as conn:
@@ -271,6 +276,7 @@ from search_queries import get_reinforcement_findings
 
 @st.cache_data(ttl=300, show_spinner=False)
 def load_reinforcement_findings(filters):
+    """Return per-project network upgrade findings (caused, share) under filters."""
     with get_connection() as conn:
         return get_reinforcement_findings(conn, **filters)
 
@@ -351,6 +357,7 @@ from search_queries import search_upgrade_category
 
 @st.cache_data(show_spinner=False)
 def cached_category_embeddings(sentences):
+    """Return one query embedding per sentence in a tuple, cached across reruns."""
     return embed_texts(list(sentences), task=QUERY_TASK)
 
 
@@ -542,7 +549,8 @@ from search_queries import (
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_corpus_analysis(category, sentences, filters):
-    """Retrieve corpus scores and research denominators."""
+    """Score every eligible report against a category's sentences under the filters;
+    return the category, denominators, report-level and project-level results."""
 
     category_embeddings = cached_category_embeddings(tuple(sentences))
 
