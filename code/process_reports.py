@@ -132,12 +132,8 @@ def read_document_states(connection):
 
 
 def plan_work(state, md5):
-    """Decide what a file needs: FULL, REEMBED, or None (up to date).
-
-    state is the file's row from read_document_states(), or None if it has none.
-    A newer chunker means FULL: re-extracting takes about 2 seconds a report and
-    keeps the page numbers, which documents.full_text alone cannot give back.
-    """
+    """Return the work a file needs (FULL, REEMBED or None if up to date) from its
+    documents state (None if no row) and its current MD5."""
     if state is None or state["status"] != "processed":
         return FULL
     if state["content_md5"] != md5:
@@ -160,7 +156,7 @@ def embed_chunks_of(chunks):
 
 
 def insert_chunks(cursor, document_id, chunks, vectors):
-    """Insert a document's chunks with their vectors."""
+    """Insert a document's chunks with their vectors using cursor."""
     rows = [
         {
             **chunk,
@@ -179,10 +175,8 @@ def parse_http_date(value):
 
 
 def process_full(connection, file_name, metadata):
-    """Extract, chunk and embed one file, then write it in one transaction.
-
-    Returns the number of chunks written.
-    """
+    """Extract, chunk and embed one file, then write its documents row and chunks
+    in one transaction; return the number of chunks written."""
     file_bytes = storage.read_file(file_name)
     file_format = file_name.rsplit(".", 1)[-1].lower()
     pages, info = extract_text.extract_pages(file_bytes, file_format)
@@ -213,10 +207,8 @@ def process_full(connection, file_name, metadata):
 
 
 def process_reembed(connection, document_id):
-    """Re-embed a document's existing chunks with the current model.
-
-    Returns the number of chunks updated.
-    """
+    """Re-embed a document's existing chunks with the current model; return the
+    number of chunks updated."""
     with connection.cursor() as cursor:
         cursor.execute(SELECT_CHUNKS_SQL, {"document_id": document_id})
         rows = cursor.fetchall()
@@ -239,7 +231,8 @@ def process_reembed(connection, document_id):
 
 
 def mark_failed(connection, file_name, metadata, error):
-    """Record a failed file so it is retried on the next run."""
+    """Set a file's documents row to status 'failed' with the error, so the next
+    run retries it."""
     with connection.transaction(), connection.cursor() as cursor:
         cursor.execute(
             MARK_FAILED_SQL,
@@ -253,7 +246,7 @@ def mark_failed(connection, file_name, metadata, error):
 
 
 def process_file(connection, file_name, metadata, state):
-    """Do whatever one file needs. Returns (work, chunk_count); work is None if
+    """Do whatever one file needs; return (work, chunk_count), with work None if
     the file was already up to date."""
     work = plan_work(state, metadata["md5"])
     if work == FULL:
@@ -264,7 +257,8 @@ def process_file(connection, file_name, metadata, state):
 
 
 def run(limit=None):
-    """Process the files in storage (the first `limit` files, if given)."""
+    """Process the files in storage (the first limit, if given); print and return
+    a Counter of outcomes."""
     file_names = storage.list_files()
     if limit:
         file_names = file_names[:limit]
@@ -308,6 +302,7 @@ def run(limit=None):
 
 
 def main():
+    """Read --limit from the command line and run the processing."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--limit", type=int, help="only look at the first N files")
     args = parser.parse_args()

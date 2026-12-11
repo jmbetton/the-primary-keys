@@ -11,13 +11,13 @@ HNSW_SETTINGS_SQL = (
 
 
 def configure_vector_search(cursor):
-    """Apply the team's HNSW retrieval settings."""
+    """Apply the team's HNSW search settings to a cursor; return nothing."""
     for setting in HNSW_SETTINGS_SQL:
         cursor.execute(setting)
 
 
 def escape_search_term(term):
-    """Escape special characters used by PostgreSQL LIKE."""
+    """Return the term with backslashes and LIKE wildcards (%, _) escaped."""
 
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -25,7 +25,8 @@ def escape_search_term(term):
 def exact_project_lookup(
     conn, search_term, limit=50, fuel_types=None, statuses=None, queue_ids=None
 ):
-    """Search by queue ID, substation, or project name."""
+    """Find processed reports whose queue ID, substation or project name contains
+    the term; return up to limit rows, exact queue-ID matches first."""
 
     search_term = search_term.strip()
 
@@ -101,7 +102,8 @@ def exact_project_lookup(
 def semantic_search(
     conn, query_embedding, limit=20, fuel_types=None, statuses=None, queue_ids=None
 ):
-    """Find the most relevant report passage per project."""
+    """Find each project's passage closest to a 768-number query embedding;
+    return up to limit rows (one per project), most similar first."""
 
     if limit <= 0:
         return []
@@ -198,7 +200,7 @@ def semantic_search(
 
 
 def get_report_details(conn, document_id):
-    """Retrieve the full report and associated project information."""
+    """Return one processed report's full text and project details, or None."""
 
     query = """
         SELECT
@@ -236,7 +238,7 @@ def get_report_details(conn, document_id):
 
 
 def get_filter_options(conn):
-    """Retrieve available project filters for the dashboard."""
+    """Return the dashboard's filter choices (fuel types, statuses, queue IDs)."""
 
     queries = {
         "fuel_types": """
@@ -270,7 +272,8 @@ def get_filter_options(conn):
 
 
 def get_reinforcement_findings(conn, fuel_types=None, statuses=None, queue_ids=None):
-    """Retrieve network reinforcement findings by project."""
+    """Read each project's reports for upgrades it caused or shares in; return one
+    dict per project with "caused" and "share" set to True, False or None."""
 
     from upgrade_queries import reinforcement_status
 
@@ -352,7 +355,8 @@ def get_reinforcement_findings(conn, fuel_types=None, statuses=None, queue_ids=N
 def search_upgrade_category(
     conn, query_embeddings, limit=50, fuel_types=None, statuses=None, queue_ids=None
 ):
-    """Find relevant passages within reinforcement sections."""
+    """Find each project's reinforcement-section passage closest to any category
+    embedding; return up to limit rows with similarity and review flags."""
 
     from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
@@ -513,7 +517,8 @@ def search_upgrade_category(
 def score_upgrade_corpus(
     conn, query_embeddings, fuel_types=None, statuses=None, queue_ids=None
 ):
-    """Calculate exact category similarity across eligible reports."""
+    """Score every eligible report by its reinforcement passage closest to the
+    category embeddings (exact search); return one row per report with flags."""
 
     from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
@@ -630,7 +635,8 @@ def score_upgrade_corpus(
 
 
 def aggregate_project_scores(report_results):
-    """Aggregate report-level category scores by project."""
+    """Keep each project's best-scoring report; return one row per project with
+    its report and flagged-report counts, most similar first."""
 
     grouped = {}
 
@@ -679,7 +685,8 @@ def aggregate_project_scores(report_results):
 
 
 def get_corpus_denominators(conn, fuel_types=None, statuses=None, queue_ids=None):
-    """Count processed reports and eligible research observations."""
+    """Return counts of processed reports, reports with reinforcement sections,
+    and eligible (searchable) reports and projects."""
 
     from upgrade_queries import REINFORCEMENT_HEADING_PATTERN, MIN_SEARCH_WORDS
 
@@ -786,7 +793,8 @@ def get_corpus_denominators(conn, fuel_types=None, statuses=None, queue_ids=None
 def calculate_cutoff_sensitivity(
     scored_results, cutoffs=(0.70, 0.75, 0.80, 0.85, 0.90)
 ):
-    """Summarize category matches across similarity thresholds."""
+    """Count matching and flagged results at each similarity cutoff; return one
+    dict of counts and rates per cutoff."""
 
     cutoffs = sorted(set(float(cutoff) for cutoff in cutoffs))
 

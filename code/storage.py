@@ -40,7 +40,7 @@ CONTENT_TYPES = {".pdf": "application/pdf", ".htm": "text/html", ".html": "text/
 
 
 def content_type_for(name):
-    """Guess a file's content type from its extension."""
+    """Return a file's content type, guessed from its extension."""
     suffix = Path(name).suffix.lower()
     return (
         CONTENT_TYPES.get(suffix)
@@ -50,7 +50,7 @@ def content_type_for(name):
 
 
 def check_name(name):
-    """Allow plain file names only, so a name can't point outside the storage area."""
+    """Return name if it is a plain file name; raise ValueError otherwise."""
     if not name or "/" in name or "\\" in name or name.startswith("."):
         raise ValueError(f"Not a plain file name: {name!r}")
     return name
@@ -60,12 +60,14 @@ class LocalStorage:
     """Files in a folder; metadata in <folder>/_metadata/<name>.json."""
 
     def __init__(self, folder):
+        """Store files in folder (a relative path is under the repo root)."""
         self.folder = Path(folder)
         if not self.folder.is_absolute():
             self.folder = REPO_ROOT / self.folder
         self.metadata_folder = self.folder / METADATA_FOLDER
 
     def list_files(self):
+        """Return the sorted names of the files in the folder."""
         if not self.folder.exists():
             return []
         return sorted(
@@ -75,9 +77,11 @@ class LocalStorage:
         )
 
     def read_file(self, name):
+        """Return the file's bytes."""
         return (self.folder / check_name(name)).read_bytes()
 
     def write_file(self, name, data, metadata):
+        """Save the file and its metadata JSON (with size, MD5 and content type)."""
         check_name(name)
         self.metadata_folder.mkdir(parents=True, exist_ok=True)
         record = dict(metadata)
@@ -94,6 +98,7 @@ class LocalStorage:
         )
 
     def get_metadata(self, name):
+        """Return the file's metadata dict, or None if the file is not stored."""
         path = self.metadata_folder / f"{check_name(name)}.json"
         if not path.exists() or not (self.folder / name).exists():
             return None
@@ -101,6 +106,7 @@ class LocalStorage:
 
     @staticmethod
     def _replace(path, data):
+        """Write data to path through a temporary file, so it is never half-written."""
         temporary = path.with_name(f".{path.name}.tmp")
         temporary.write_bytes(data)
         temporary.replace(path)
@@ -110,6 +116,7 @@ class BucketStorage:
     """Objects under gs://<bucket>/<prefix>/; metadata on each object."""
 
     def __init__(self, uri):
+        """Connect to the bucket and prefix given by a gs://bucket/prefix URI."""
         from google.cloud import storage  # only needed when a bucket is used
 
         bucket_name, _, prefix = uri.removeprefix("gs://").partition("/")
@@ -118,6 +125,7 @@ class BucketStorage:
         self.bucket = client.bucket(bucket_name)
 
     def list_files(self):
+        """Return the sorted names of the files under the prefix."""
         names = (
             blob.name.removeprefix(self.prefix)
             for blob in self.bucket.list_blobs(prefix=self.prefix)
@@ -125,14 +133,18 @@ class BucketStorage:
         return sorted(name for name in names if name and "/" not in name)
 
     def read_file(self, name):
+        """Return the file's bytes."""
         return self.bucket.blob(self.prefix + check_name(name)).download_as_bytes()
 
     def write_file(self, name, data, metadata):
+        """Upload the file with its metadata attached."""
         blob = self.bucket.blob(self.prefix + check_name(name))
         blob.metadata = {key: str(value) for key, value in metadata.items()}
         blob.upload_from_string(data, content_type=content_type_for(name))
 
     def get_metadata(self, name):
+        """Return the file's metadata plus size, MD5 and content type, or None if
+        the file is not stored."""
         blob = self.bucket.get_blob(self.prefix + check_name(name))
         if blob is None:
             return None
@@ -158,16 +170,20 @@ def get_storage():
 
 
 def list_files():
+    """Return the sorted names of the stored files."""
     return get_storage().list_files()
 
 
 def read_file(name):
+    """Return a stored file's bytes."""
     return get_storage().read_file(name)
 
 
 def write_file(name, data, metadata):
+    """Save a file's bytes and its metadata dict to storage."""
     get_storage().write_file(name, data, metadata)
 
 
 def get_metadata(name):
+    """Return a stored file's metadata dict, or None if it is not stored."""
     return get_storage().get_metadata(name)

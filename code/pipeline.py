@@ -20,7 +20,8 @@ import process_reports
 
 
 def run(limit=None):
-    """Run the three steps in order and print how long each took."""
+    """Run the three steps in order (fetching and processing up to limit reports)
+    and print how long each took."""
     steps = [
         ("load queue data", load_queue.main),
         ("fetch reports", lambda: fetch_reports.run(limit)),
@@ -34,6 +35,7 @@ def run(limit=None):
 
 
 def main():
+    """Read --limit from the command line and run the pipeline."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--limit", type=int, help="fetch and process only N reports")
     args = parser.parse_args()

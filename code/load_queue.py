@@ -68,7 +68,7 @@ def parse_number(value, convert):
 
 
 def clean_row(row):
-    """Map one CSV row to the projects columns, with blanks as NULL."""
+    """Return one CSV row as a dict of projects columns, with blanks as None."""
     cleaned = {column: row[column] or None for column in TEXT_COLUMNS}
     cleaned["ia_phase_clean"] = row["IA_phase_clean"] or None  # capitalized in the CSV
     for column in DATE_COLUMNS:
@@ -98,6 +98,7 @@ def load_projects(connection, projects):
 
 
 def main():
+    """Load the CSV's PJM rows into the projects table and print the row counts."""
     projects = read_projects()
     print(f"Read {len(projects):,} {ENTITY} rows from {CSV_PATH.name}")
     with get_connection() as connection:

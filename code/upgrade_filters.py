@@ -23,7 +23,8 @@ NO_UPGRADES = re.compile(
 
 
 def flag_upgrade_passage(text):
-    """Return potential false-positive indicators."""
+    """Return the list of false-positive flags found in a passage (template note,
+    flowgates table, "no upgrades" statement)."""
 
     normalized = " ".join((text or "").split())
 

@@ -35,25 +35,22 @@ NON_TEXT_TAGS = ["head", "script", "style", "noscript", "img", "svg"]
 
 
 def clean_text(text):
-    """Tidy whitespace while keeping the line breaks the chunker relies on.
-
-    Non-breaking spaces become spaces, runs of spaces and tabs become one space,
-    lines are stripped, and runs of blank lines become a single blank line.
-    """
+    """Return text with tidied spaces and at most one blank line in a row,
+    keeping the line breaks the chunker relies on."""
     text = text.replace("\xa0", " ")
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def ocr_page(page):
-    """Render one PDF page at OCR_DPI and read it with Tesseract."""
+    """Render one PDF page at OCR_DPI and return the text Tesseract reads from it."""
     pixmap = page.get_pixmap(dpi=OCR_DPI, alpha=False)
     image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
     return pytesseract.image_to_string(image)
 
 
 def extract_pdf(file_bytes):
-    """Return (pages, info) for a PDF. See extract_pages()."""
+    """Return (pages, info) for a PDF's bytes, OCR-ing pages with little text."""
     pages = []
     ocr_pages = []
     with pymupdf.open(stream=file_bytes, filetype="pdf") as document:
@@ -74,7 +71,7 @@ def extract_pdf(file_bytes):
 
 
 def extract_html(file_bytes):
-    """Return (pages, info) for an HTML report. See extract_pages()."""
+    """Return (pages, info) for an HTML report's bytes: one page, numbered None."""
     # Given bytes, BeautifulSoup reads the charset from the page's <meta> tag.
     soup = BeautifulSoup(file_bytes, "html.parser")
     for element in soup(NON_TEXT_TAGS):
@@ -85,18 +82,8 @@ def extract_html(file_bytes):
 
 
 def extract_pages(file_bytes, file_format):
-    """Extract a report's text.
-
-    file_format is the file's extension: "pdf", "htm" or "html" (case and a leading
-    dot don't matter).
-
-    Returns (pages, info):
-    - pages: list of (page_number, text, method), method being "text" (PDF text
-      layer), "ocr" (Tesseract) or "html". page_number is None for HTML.
-    - info: values for the documents row: "page_count", "pdf_metadata" (title,
-      author, creation/modification dates...; None for HTML), "ocr_pages" (pages that
-      went through Tesseract, whichever text was kept) and "extractor_version".
-    """
+    """Extract a report's text from its bytes and extension (pdf, htm or html);
+    return (pages, info): (page_number, text, method) tuples and documents-row data."""
     file_format = file_format.lower().lstrip(".")
     if file_format == "pdf":
         pages, info = extract_pdf(file_bytes)
@@ -109,6 +96,7 @@ def extract_pages(file_bytes, file_format):
 
 
 def main():
+    """Print a summary and the start of the text of the file named in sys.argv."""
     path = Path(sys.argv[1])
     pages, info = extract_pages(path.read_bytes(), path.suffix)
     characters = sum(len(text) for _, text, _ in pages)

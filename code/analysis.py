@@ -4,10 +4,11 @@ GitHub Issue #9: Analysis + Charts.
 
 The findings come from the rule-based reader (upgrade_queries.reinforcement_status),
 which reads each report's System Reinforcements section, "None" included. It is the
-same reader behind the dashboard's Network Upgrade Findings. The embedding tags
-(cosine distance below a threshold) are a sensitivity check: vector search cannot
-tell "no upgrades are required" from "upgrades are required", and the tags move
-with the threshold.
+same reader behind the dashboard's Network Upgrade Findings. Per project, an answer
+is True if any report says True, None if any is unclear, otherwise False. The
+embedding tags (cosine distance below a threshold) are a sensitivity check: vector
+search cannot tell "no upgrades are required" from "upgrades are required", and the
+tags move with the threshold.
 
 Run from the repository root:
     python code/analysis.py
@@ -92,7 +93,7 @@ MIN_SUBGROUP_PROJECTS = 20
 
 
 def parse_args():
-    """Parse command-line analysis settings."""
+    """Parse and return the command-line options (threshold, output dir, flags)."""
 
     parser = argparse.ArgumentParser(
         description="Analyze PJM network upgrades and project outcomes."
@@ -133,7 +134,8 @@ def parse_args():
 
 
 def score_category(conn, category, query_embeddings):
-    """Return each project's best reinforcement chunk for a category."""
+    """Return each project's closest reinforcement chunk to a category's query
+    embeddings, as dict rows with distance and similarity."""
 
     if category not in UPGRADE_CATEGORIES:
         raise ValueError(f"Unknown category: {category}")
@@ -217,7 +219,8 @@ def score_category(conn, category, query_embeddings):
 
 
 def score_all_categories(conn):
-    """Score all upgrade categories across eligible PJM projects."""
+    """Embed each category's query sentences and score all projects; return a
+    DataFrame of project-category scores."""
 
     all_results = []
 
@@ -254,7 +257,8 @@ def score_all_categories(conn):
 
 
 def add_any_upgrade(scores):
-    """Add one combined upgrade score per project."""
+    """Return the scores plus one "any_upgrade" row per project, using its smallest
+    distance across categories."""
 
     base = scores[scores["category"].isin(UPGRADE_CATEGORIES)].copy()
 
@@ -291,7 +295,7 @@ def add_any_upgrade(scores):
 
 
 def tag_projects(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
-    """Tag project-category matches below the distance threshold."""
+    """Return a copy of scores with tagged = distance < threshold (NA if unscored)."""
 
     if not 0 <= threshold <= 2:
         raise ValueError("Threshold must be between 0 and 2.")
@@ -311,7 +315,7 @@ def tag_projects(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
 
 
 def classify_outcomes(scores):
-    """Standardize project outcome labels."""
+    """Return a copy with q_status mapped to a standard "outcome" label."""
 
     results = scores.copy()
 
@@ -331,7 +335,8 @@ def classify_outcomes(scores):
 
 
 def summarize_outcomes(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
-    """Calculate category prevalence by project outcome."""
+    """Tag projects at a distance threshold; return scored and tagged counts and the
+    tagged rate per category and outcome."""
 
     tagged = classify_outcomes(tag_projects(scores, threshold))
 
@@ -361,7 +366,8 @@ def summarize_outcomes(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
 
 
 def compare_outcomes(summary):
-    """Compare withdrawal rates among tagged and untagged projects."""
+    """Return withdrawal rates of tagged vs. untagged finished projects, one row per
+    category and threshold of an outcome summary."""
 
     comparisons = []
 
@@ -372,6 +378,7 @@ def compare_outcomes(summary):
         counts = subset.set_index("outcome")
 
         def get_count(outcome, column):
+            """Return the count in column for an outcome, or 0 if it is absent."""
             if outcome not in counts.index:
                 return 0
             return int(counts.loc[outcome, column])
@@ -418,7 +425,7 @@ def compare_outcomes(summary):
 
 
 def sensitivity_analysis(scores, selected_threshold=None):
-    """Compare outcome prevalence across distance thresholds."""
+    """Return outcome summaries for each sensitivity threshold plus the selected one."""
 
     thresholds = set(DISTANCE_THRESHOLDS)
 
@@ -433,7 +440,7 @@ def sensitivity_analysis(scores, selected_threshold=None):
 
 
 def prepare_subgroups(scores):
-    """Create fuel, project size, and queue cohort groups."""
+    """Return a copy with fuel_type, size_band, and queue_cohort columns added."""
 
     results = scores.copy()
 
@@ -480,7 +487,7 @@ def prepare_subgroups(scores):
 
 
 def summarize_subgroups(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
-    """Calculate upgrade prevalence within project subgroups."""
+    """Return outcome summaries within each fuel type, size band, and queue cohort."""
 
     prepared = prepare_subgroups(scores)
     summaries = []
@@ -506,7 +513,7 @@ def summarize_subgroups(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
 
 
 def compare_subgroups(summary):
-    """Compare withdrawn and operational projects within groups."""
+    """Return tagged vs. untagged withdrawal rates within each subgroup."""
 
     comparisons = []
 
@@ -525,7 +532,8 @@ def compare_subgroups(summary):
 
 
 def run_logistic_regression(scores, threshold=DEFAULT_DISTANCE_THRESHOLD):
-    """Estimate withdrawal associations for each upgrade category."""
+    """Regress withdrawal on each category's embedding tag with size, fuel and year
+    controls; return one row of estimates per category."""
 
     import statsmodels.formula.api as smf
 
@@ -601,7 +609,8 @@ def create_charts(
     findings_summary=None,
     findings_comparison=None,
 ):
-    """Generate charts addressing the withdrawal research question."""
+    """Save the findings charts and the embedding-tag sensitivity charts as HTML
+    files in output_dir."""
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -807,8 +816,7 @@ def create_charts(
 
 
 def create_findings_charts(findings_summary, findings_comparison, output_dir):
-    """Chart the rule-based findings: withdrawal rate by what the report says,
-    and the upgrade vs. no-upgrade comparison within subgroups."""
+    """Save the rule-based findings charts (overall and by subgroup) to output_dir."""
 
     # Findings chart 1: withdrawal rate by what the report says.
     summary = findings_summary.copy()
@@ -955,7 +963,7 @@ def create_findings_charts(findings_summary, findings_comparison, output_dir):
 
 
 def get_report_projects(conn):
-    """Retrieve all projects with at least one processed report."""
+    """Return a DataFrame of projects with at least one processed report."""
 
     query = """
         SELECT
@@ -983,7 +991,7 @@ def get_report_projects(conn):
 
 
 def complete_project_population(projects, scores):
-    """Retain all report projects, including unscored projects."""
+    """Return one row per report project and category, with its score if it has one."""
 
     if projects.empty:
         raise ValueError("No projects with processed reports found.")
@@ -1019,11 +1027,8 @@ def complete_project_population(projects, scores):
 
 
 def export_artifacts(scores, findings, threshold, output_dir, include_logit=False):
-    """Generate reproducible analysis tables and charts.
-
-    findings (one row per project, from prepare_findings) gives the headline
-    results; scores (embedding distances) gives the sensitivity check.
-    """
+    """Build the findings and sensitivity tables and charts; save the CSVs, charts
+    and analysis_metadata.json to output_dir."""
 
     import json
 
@@ -1122,11 +1127,7 @@ def export_artifacts(scores, findings, threshold, output_dir, include_logit=Fals
 
 
 def combine_report_findings(values):
-    """Combine one project's answers across its reports.
-
-    True if any report says True, None if any report is unclear, otherwise False.
-    This is the rule the dashboard's Network Upgrade Findings uses.
-    """
+    """Combine one project's per-report answers into True, False, or None."""
 
     if True in values:
         return True
@@ -1138,15 +1139,8 @@ def combine_report_findings(values):
 
 
 def classify_rule_based_reports(reports):
-    """Aggregate rule-based reinforcement findings by project.
-
-    Returns one row per project with:
-    - rule_caused: the project caused an upgrade (True, False, or None if unclear)
-    - rule_share: the project pays a share of an earlier project's upgrade
-    - rule_based_status: "Upgrades" if either is True, "No upgrades" if both are
-      False, otherwise "Unclear"
-    - rule_report_count: the number of reports read
-    """
+    """Read each report with the rule-based reader; return one row per project with
+    rule_caused, rule_share, rule_based_status and rule_report_count."""
 
     projects = {}
 
@@ -1197,7 +1191,7 @@ def classify_rule_based_reports(reports):
 
 
 def get_rule_based_classifications(conn):
-    """Read processed reports and classify reinforcement requirements."""
+    """Fetch processed report texts; return their per-project rule-based findings."""
 
     query = """
         SELECT
@@ -1218,8 +1212,8 @@ def get_rule_based_classifications(conn):
 
 
 def prepare_findings(projects, rules):
-    """Build one row per project with a report: its outcome, the rule-based
-    answers and the subgroup columns (fuel type, size band, queue cohort)."""
+    """Return one row per report project with its outcome, rule-based answers and
+    subgroup columns."""
 
     findings = projects.merge(rules, on="queue_id", how="left", validate="one_to_one")
 
@@ -1234,7 +1228,7 @@ def prepare_findings(projects, rules):
 
 
 def in_finding_group(findings, group):
-    """Return a True/False mask of the projects in one of FINDING_GROUPS."""
+    """Return a True/False mask of the projects in one FINDING_GROUPS group."""
 
     if group == "share":
         return findings["rule_share"].fillna(False).astype(bool)
@@ -1252,7 +1246,7 @@ def in_finding_group(findings, group):
 
 
 def summarize_findings(findings):
-    """Withdrawal rate of finished projects in each of FINDING_GROUPS."""
+    """Return the withdrawal rate of finished projects in each FINDING_GROUPS group."""
 
     finished = findings[findings["outcome"].isin(FINISHED_OUTCOMES)]
 
@@ -1279,8 +1273,7 @@ def summarize_findings(findings):
 
 
 def two_proportion_test(withdrawn_a, total_a, withdrawn_b, total_b):
-    """Return the difference in withdrawal rates (percentage points) and its
-    z statistic, using the pooled standard error."""
+    """Return the gap in withdrawal rates (points) and its pooled-error z statistic."""
 
     if total_a == 0 or total_b == 0:
         return np.nan, np.nan
@@ -1299,8 +1292,8 @@ def two_proportion_test(withdrawn_a, total_a, withdrawn_b, total_b):
 
 
 def compare_upgrade_groups(finished):
-    """Compare withdrawal among finished projects whose report lists any upgrade
-    with those whose report says there are none."""
+    """Return withdrawal counts, rates, gap and z for finished projects whose report
+    lists an upgrade vs. says none."""
 
     upgrades = finished[in_finding_group(finished, "any_upgrade")]
     no_upgrades = finished[in_finding_group(finished, "no_upgrades")]
@@ -1332,12 +1325,8 @@ def compare_upgrade_groups(finished):
 
 
 def compare_findings_by_subgroup(findings):
-    """Compare upgrade vs. no-upgrade withdrawal rates overall and within each
-    fuel type, size band and queue cohort.
-
-    enough_projects is False when either side has fewer than
-    MIN_SUBGROUP_PROJECTS finished projects; the charts leave those out.
-    """
+    """Return the upgrade vs. no-upgrade comparison overall and per subgroup, with
+    enough_projects flagging groups with enough on both sides."""
 
     finished = findings[findings["outcome"].isin(FINISHED_OUTCOMES)]
 
@@ -1369,11 +1358,8 @@ def compare_findings_by_subgroup(findings):
 
 
 def run_findings_regression(findings):
-    """Logistic regression of withdrawal on the report listing any upgrade,
-    controlling for project size, fuel type and queue year.
-
-    Uses finished projects whose report was read as "Upgrades" or "No upgrades".
-    """
+    """Regress withdrawal on the report listing an upgrade with size, fuel and year
+    controls; return a one-row table of estimates."""
 
     import statsmodels.formula.api as smf
 
@@ -1424,7 +1410,7 @@ def run_findings_regression(findings):
 
 
 def validate_thresholds(scores, selected_threshold=None):
-    """Compare embedding tags with rule-based reinforcement findings."""
+    """Return tag rates by category and rule-based status at each threshold."""
 
     thresholds = set(DISTANCE_THRESHOLDS)
 
@@ -1488,7 +1474,7 @@ def print_findings(findings):
 
 
 def main():
-    """Run the reproducible analysis pipeline."""
+    """Run the analysis: query the database, print findings, and save artifacts."""
 
     args = parse_args()
 

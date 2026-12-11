@@ -97,12 +97,13 @@ WHERE position(%(text)s IN regexp_replace(lower(full_text), '[^a-z0-9%%$.]+', ' 
 
 
 def normalize(text):
-    """Lowercase and keep only letters, digits, %, $ and dots, single-spaced."""
+    """Return text lowercased, only letters, digits, %, $ and dots, single-spaced."""
     return " ".join(re.sub(r"[^a-z0-9%$.]+", " ", text.lower()).split())
 
 
 def read_labels(path=LABELS_PATH):
-    """Read the labeled queries from a CSV file (see the module docstring)."""
+    """Read the labeled-queries CSV; return a list of rows with queue_ids as a set,
+    evidence as normalized quote starts, and fuel or None."""
     with open(path, encoding="utf-8", newline="") as file:
         labels = []
         for row in csv.DictReader(file):
@@ -122,10 +123,8 @@ def read_labels(path=LABELS_PATH):
 
 
 def add_reports_with_evidence(connection, labels):
-    """Add every report whose full text contains one of a label's quotes.
-
-    Returns how many answers were added in total.
-    """
+    """Add to each label's answers every report whose full text contains one of
+    its quotes; return the number of answers added."""
     added = 0
     with connection.cursor() as cursor:
         for label in labels:
@@ -165,13 +164,13 @@ def keyword_search(connection, query, k, min_words, fuel=None):
 
 
 def is_right_report(result, label):
-    """True if a result comes from one of the answer reports."""
+    """Return True if a search result comes from one of the label's answer reports."""
     queue_id, _heading, _chunk_text = result
     return queue_id in label["queue_ids"]
 
 
 def is_right_passage(result, label):
-    """True if a result is from an answer report and contains a quote's start."""
+    """Return True if a result is from an answer report and contains a quote's start."""
     if not is_right_report(result, label):
         return False
     chunk_text = normalize(result[2])
@@ -187,23 +186,24 @@ def first_rank(results, label, check):
 
 
 def recall(ranks):
-    """Share of queries with a hit in the top K (None ranks are misses)."""
+    """Return the share of ranks that are hits (None is a miss), or None if empty."""
     if not ranks:
         return None
     return sum(rank is not None for rank in ranks) / len(ranks)
 
 
 def show(rank):
-    """Format a rank for the tables."""
+    """Return a rank as text for the tables, or "–" for a miss."""
     return str(rank) if rank else "–"
 
 
 def show_share(share):
-    """Format a recall share for the tables."""
+    """Return a recall share as a percent for the tables, or "n/a" for None."""
     return "n/a" if share is None else f"{share:.0%}"
 
 
 def main():
+    """Run both searches for every labeled query; print rank and recall@K tables."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labels", type=Path, default=LABELS_PATH)
     parser.add_argument("--k", type=int, default=DEFAULT_K)
