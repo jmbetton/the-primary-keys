@@ -45,6 +45,43 @@ The first full run was done locally. After that, the database and dashboard run 
 
 ## Dashboard/Findings
 
-## Reproducing 
+## Reproducing the Analysis
+
+All required packages are listed in `requirements.txt`. The project has three entry points, each run from the project directory: `python code/pipeline.py` builds the database (loading the queue data, downloading the reports, and reading, splitting and embedding their text), `python code/analysis.py` produces the findings and charts, and `streamlit run app.py` launches the dashboard. Below we explain what you need before running them, then the files and functions that make up each step.
+
+### Setup
+
+Running the project requires Python 3.12, [Docker](https://docs.docker.com/get-docker/), [Tesseract OCR](https://tesseract-ocr.github.io/tessdoc/Installation.html), and a Google Cloud project with the Vertex AI API enabled. Sign in to Google Cloud with `gcloud auth application-default login`, then install the packages with `pip install -r requirements.txt`.
+
+Copy `.env.example` to `.env` and fill in the database settings (any name, user and password you choose, with `DB_HOST=localhost` and `DB_PORT=5432`), your Google Cloud project ID and region, `EMBEDDING_MODEL=gemini-embedding-001`, and `REPORTS_LOCATION=data/raw/reports`. The `.env` file holds credentials and is git-ignored. Start the local Postgres + pgvector database and create the tables with:
+
+```bash
+docker compose up -d
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/schema.sql
+```
+
+## Building the Database
+
+The two data sources are the LBNL Queued Up dataset and PJM's System Impact Study reports. The LBNL data is in the `data` folder of this repository. The reports total about 1.7 GB, so they are downloaded by the pipeline instead of stored in the repo. Running `python code/pipeline.py` runs the three steps below in order. Each step skips work that is already done, so the pipeline can be stopped and run again at any point. `python code/pipeline.py --limit 20` runs it on 20 reports as a quick test.
+
+### Load the Queue Data
+
+`load_queue.py` reads `data/grid-queue-data.csv`, keeps only the PJM projects, and cleans each row with `clean_row`, which parses the dates and numbers. `load_projects` then writes the cleaned rows to the `projects` table.
+
+### Download the Reports
+
+`fetch_reports.py` reads PJM's public queue list to find the System Impact Study link for each project in queues W1 through AG1. `plan_downloads` compares those links with the reports already saved and downloads only reports that are new or that PJM has updated since the last run.
+
+### Process the Reports
+
+`process_reports.py` turns each downloaded report into rows in the database. `extract_pages` (in `extract_text.py`) reads the text of each page, sending scanned pages with too little text through Tesseract OCR. `chunk_pages` (in `chunk_text.py`) splits the text into short, overlapping passages, each tagged with its section heading and page numbers. `embed_texts` (in `embed_chunks.py`) turns each passage into a 768-dimension vector using Vertex AI. The full text of each report is saved in the `documents` table, and the passages with their vectors are saved in the `chunks` table.
+
+## Running the Analysis
+
+Running `python code/analysis.py` reads from the database and writes result tables and charts to the `artifacts` folder. The main findings come from `reinforcement_status` (in `upgrade_queries.py`), which reads the System Reinforcements section of each report to determine which network upgrades it requires, including reports that list none. `compare_outcomes` then compares withdrawal rates between projects with and without each type of upgrade. As a sensitivity check, `score_all_categories` uses vector search to measure how closely each report matches each upgrade category, and `sensitivity_analysis` shows how the results change with the matching cutoff.
+
+## Running the Dashboard
+
+Running `streamlit run app.py` opens the dashboard, which queries the same database. The functions in `search_queries.py` handle search by meaning, exact project lookup and the upgrade-category search, and `similar_reports.py` finds the reports most similar to a selected one.
 
 ## Extensions
