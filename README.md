@@ -85,3 +85,18 @@ Running `python code/analysis.py` reads from the database and writes result tabl
 Running `streamlit run app.py` opens the dashboard, which queries the same database. The functions in `search_queries.py` handle search by meaning, exact project lookup and the upgrade-category search, and `similar_reports.py` finds the reports most similar to a selected one.
 
 ## Extensions
+
+The pipeline isn't specific to upgrades. Fetching, text extraction, chunking, embedding and search work on any set of PDF or HTML reports. Only the last step, the rule-based reader of the System Reinforcements section, is tied to our question. That makes the extensions below mostly a matter of new documents or a new reader, not a new system.
+
+### Extending the analysis
+
+- **Location controls and a map.** Our biggest limitation is that we can't separate the upgrade bill from location. Projects in congested parts of the grid may face both higher upgrade bills and other obstacles. The `projects` table already has each project's state, county and point of interconnection. A first step is to map withdrawal and upgrade rates by county and add county to the regression. A fuller version would place each project at its substation (see *Extending the data*) and test whether upgrades cluster in congested areas and whether the gap survives a control for location.
+- **Upgrade cost, not just whether there is one.** We record only whether a report lists an upgrade. The dollar amount, and the project's share of it, are in the same section's cost tables. Reading them would show whether withdrawal rises with the size of the bill, which is closer to the economic question than a yes/no flag.
+- **Following a project through its studies.** Under PJM's old process, a project went through a Feasibility Study, then a System Impact Study, then a Facilities Study. Running the same pipeline on the other two would show how the upgrade estimate changes between stages, and whether projects withdraw at the stage where it jumps.
+- **"Share" projects.** Projects asked to pay part of an earlier project's upgrade withdrew most often: 91%, against 79% for any upgrade. One explanation is that they sit in parts of the grid that are already crowded. The location work above would test it.
+
+### Extending the data
+
+- **Substation locations.** Matching `poi_name` to a public dataset of substation coordinates would give each project a point on the map. That supports the location analysis above and a map layer in the dashboard.
+- **Other kinds of documents.** The same method can answer other questions from text, such as environmental reviews or permitting records. That would test an alternative reason for withdrawals: land, permits or local opposition rather than the upgrade bill.
+- **Newer projects and other grid operators.** Our reports cover PJM's queues W1 to AG1, under its one-at-a-time study process. PJM now studies projects in clusters, and other grid operators publish similar studies. Running the pipeline on those would show whether the finding holds outside the period and region we studied.
