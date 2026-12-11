@@ -1,15 +1,5 @@
-"""Database connection shared by every script.
-
-Settings come from environment variables: from the .env file at the repo root when
-running locally, or from the job's settings on Cloud Run (where there is no .env).
-
-DB_HOST can be:
-- a host name or IP: "localhost" for the Docker database, "127.0.0.1" through the
-  Cloud SQL Auth Proxy, "host.docker.internal" from inside a container
-- a Cloud SQL socket folder on Cloud Run: "/cloudsql/PROJECT:REGION:INSTANCE"
-  (psycopg treats any value starting with "/" as a socket folder)
-
-Run this file to check the connection:  python code/db.py
+"""Open the Postgres connection every script uses, with settings from .env (or the
+Cloud Run job's settings). Check the connection with:  python code/db.py
 """
 
 import os

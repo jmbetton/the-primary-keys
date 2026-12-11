@@ -1,25 +1,6 @@
-"""Upgrade categories and the sections of a report that list network upgrades.
-
-UPGRADE_CATEGORIES holds one search query per kind of network upgrade. The analysis
-(#9) and the dashboard (#10) embed these queries and search only the reinforcement
-sections, so connection costs (every project's own switching station or meter) are
-not mistaken for network upgrades. The wording is a draft for the group to settle.
-
-Reports name the reinforcement sections in two ways:
-- older reports split them: "New System Reinforcements" lists upgrades the project
-  caused, and "Contribution to Previously Identified System Reinforcements" lists its
-  share of upgrades that earlier projects caused
-- newer reports have one numbered "System Reinforcements" section with a table that
-  holds both, one row per upgrade
-
-How a section is read (from documents.full_text, not vector search):
-- "None", "Not applicable" or "There are no ..." with no dollar amounts: no upgrade
-- caused: an older "New System Reinforcements" section that lists anything, or in a
-  newer table "is the driver for this" or the project's own row at 100%
-- share: the project's own row in a cost table at between 0% and 100%; "does not
-  receive cost allocation" or no nonzero dollar amount means no share
-- across a report's sections, each answer is True if any section says so, None if
-  none answers it or any is unclear (check by hand), else False
+"""Upgrade search categories, and the rule-based reader of a report's System
+Reinforcements sections: "None" means no upgrade; otherwise it finds the upgrades
+the project caused and its share of upgrades earlier projects caused.
 """
 
 import re

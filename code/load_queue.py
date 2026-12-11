@@ -1,9 +1,4 @@
-"""Load the PJM rows of the LBNL queue data into the projects table.
-
-Reads data/grid-queue-data.csv, keeps rows where entity == "PJM", turns dates and
-numbers into proper types, and upserts them: new queue IDs are inserted and existing
-ones are updated. Rows are never deleted, so reports already linked to a project
-(documents, chunks) are untouched and the script is safe to rerun at any time.
+"""Load the PJM rows of the LBNL queue data into the projects table (safe to rerun).
 
 Run sql/schema.sql first, then:  python code/load_queue.py
 """

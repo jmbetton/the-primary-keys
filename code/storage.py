@@ -1,23 +1,5 @@
-"""Read and write report files in a local folder or a Google Cloud Storage bucket.
-
-REPORTS_LOCATION in .env picks where:
-- a folder, e.g. "data/raw/reports" (relative to the repo root) or an absolute path
-- a bucket, e.g. "gs://my-bucket/reports"
-
-Every other script goes through the four functions below, so switching between the
-two is only a change to REPORTS_LOCATION:
-
-    list_files()                         -> sorted list of file names
-    read_file(name)                      -> bytes
-    write_file(name, data, metadata)     -> saves the file and its metadata
-    get_metadata(name)                   -> dict, or None if the file isn't stored
-
-get_metadata() returns the custom metadata given to write_file() (all values are
-strings) plus three entries filled in by storage: "size" (bytes), "md5" (hex) and
-"content_type".
-
-In a bucket, metadata is stored on the object itself. In a folder, it goes in a
-JSON file per report under a "_metadata" subfolder.
+"""Read and write report files in a local folder or a Google Cloud Storage bucket,
+chosen by REPORTS_LOCATION in .env (a folder path or gs://bucket/prefix).
 """
 
 import base64

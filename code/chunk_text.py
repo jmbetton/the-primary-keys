@@ -1,15 +1,7 @@
-"""Split a report's extracted pages into overlapping, heading-aware chunks.
+"""Split a report's pages into overlapping chunks that never cross a section heading.
 
-The pages come from extract_text.py as (page_number, text, method) tuples. They are
-joined into one full_text, which is split at section headings so that no chunk spans
-two sections. Each section is cut into units (sentences, or groups of lines for tables
-without sentence ends), and the units are packed into windows of about TARGET_WORDS
-words. Each window starts about OVERLAP_WORDS words before the previous one ended.
-
-Every chunk records its heading, pages and character offsets into full_text, so the
-dashboard can highlight it in the full report, and its word count, so searches can
-leave out very short chunks. The boilerplate flag is for search only; analysis
-queries should not filter on it, since it can change as reports are added.
+Each chunk keeps its heading, pages and character offsets, so the dashboard can
+highlight it in the full report.
 """
 
 import bisect

@@ -1,18 +1,6 @@
 """Job 1: download PJM System Impact Study reports that are new or changed.
 
-1. Download PJM's queue list (PlanningQueues.xml), which has each project's System
-   Impact Study link.
-2. Keep projects in queues FIRST_QUEUE-LAST_QUEUE that are in our projects table and
-   whose link is a standard report in PJM's impact_studies folder.
-3. For each report, send a HEAD request. Download it (GET) only when storage doesn't
-   have it, or PJM's Last-Modified date is newer than the stored copy's.
-4. Save it through storage.py with its source URL, Last-Modified date and queue ID.
-
-Runs once locally for the backlog, then weekly on Cloud Run. A second run with
-nothing new on PJM's site downloads nothing.
-
-    python code/fetch_reports.py             # every report
-    python code/fetch_reports.py --limit 20  # first 20, for testing
+Runs weekly on Cloud Run:  python code/fetch_reports.py [--limit 20]
 """
 
 import argparse

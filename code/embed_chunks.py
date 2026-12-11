@@ -1,17 +1,6 @@
-"""Turn chunk text into vectors with Vertex AI and index them in Postgres.
+"""Embed chunk text with Vertex AI (gemini-embedding-001) and build the HNSW index.
 
-embed_texts() sends texts to the Vertex AI embedding model (gemini-embedding-001 by
-default) in batches and returns one vector per text. Report chunks are embedded as
-documents and search queries as queries, which the model treats differently.
-create_vector_index() builds the HNSW index that makes vector search fast.
-
-Settings come from .env: GCP_PROJECT_ID, GCP_LOCATION, EMBEDDING_MODEL and
-EMBEDDING_DIMS. Authentication uses Application Default Credentials (run
-`gcloud auth application-default login` once); no key files.
-
-Swapping the embedding model means changing EMBEDDING_MODEL (and EMBEDDING_DIMS if
-the size changes). Each chunk row records the model that made its vector, so only
-rows from the old model need to be redone.
+Settings come from .env; authentication uses Application Default Credentials.
 """
 
 import functools
