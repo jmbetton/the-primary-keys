@@ -47,7 +47,7 @@ The first full run was done locally. After that, the database and dashboard run 
 
 ### Dashboard Overview
 
-We built an interactive Streamlit dashboard that allows users to explore PJM System Impact Study reports, identify network upgrade requirements, and investigate relationships between infrastructure requirements and project outcomes. The dashboard combines structured project data from LBNL with engineering information extracted from PJM reports.
+We built an interactive Streamlit dashboard that allows users to explore PJM System Impact Study reports, identify network upgrade requirements, and investigate relationships between infrastructure requirements and project outcomes. 
 
 Rather than manually reviewing thousands of engineering reports, users can search for specific infrastructure requirements, filter projects by their characteristics, and examine PJM's original engineering findings and estimated upgrade costs.
 
