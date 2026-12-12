@@ -35,7 +35,7 @@ Our project turns thousands of PDF system impact reports into a searchable datab
 
 2. **Collect the reports.** A script checks PJM's public queue list for each project's System Impact Study and downloads any report we don't already have, or one PJM has updated since our last download.
 
-3. **Read and split the reports.** We extract the text of each report page by page. Scanned pages with no readable text go through OCR. Each report is then split into short, overlapping passages tied to the section heading they came from, so a search result can point to the exact part of the report it matched.
+3. **Read and split the reports.** We extract the text of each report page by page. Scanned pages with no readable text go through Tesseract. Each report is then split into short, overlapping passages tied to the section heading they came from, so a search result can point to the exact part of the report it matched.
 
 4. **Embed and store.** Each passage is turned into an embedding, a list of numbers that represents its meaning, using Google's Vertex AI. The embeddings are stored in Postgres with the **pgvector** extension, so the database can find passages that are similar in meaning to a search, even when they use different words.
 
