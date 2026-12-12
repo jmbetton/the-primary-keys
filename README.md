@@ -140,49 +140,6 @@ Select an upgrade category to examine similarity scores across the eligible rese
 
 This feature allows researchers to examine network upgrade requirements across the broader report collection rather than reviewing individual search results.
 
-### Analysis Methodology
-
-To investigate whether network upgrade requirements are associated with project withdrawal, we developed an analytical pipeline in `code/analysis.py`. The analysis combines semantic classification, rule-based validation, and statistical comparisons of project outcomes.
-
-#### Semantic Classification
-
-For each network upgrade category, we calculate the minimum cosine distance between representative engineering queries and eligible passages within a project's System Reinforcement sections.
-
-Our default classification threshold is a cosine distance of 0.29, equivalent to a cosine similarity of 0.71. Projects with distances below this threshold are tagged for the corresponding upgrade category.
-
-We also construct a combined **Any Upgrade** classification that identifies projects tagged in at least one of the four categories.
-
-The representative engineering queries are defined in `code/upgrade_queries.py` and are used in both the dashboard and analytical pipeline.
-
-#### Rule-Based Classification and Validation
-
-In addition to semantic classification, we use a rule-based approach that examines reinforcement sections, explicit statements about upgrade requirements, and project-specific cost allocation percentages.
-
-This approach distinguishes between projects that cause network upgrades and projects that share responsibility for previously identified upgrades.
-
-Comparing semantic classifications against rule-based findings helps us evaluate classification thresholds and identify potentially incorrect or ambiguous matches.
-
-#### Withdrawal Rate Analysis
-
-Our primary analysis compares withdrawal rates between projects tagged for network upgrades and projects not tagged for those upgrades.
-
-**Tagged withdrawal rate:**
-
-Withdrawn tagged projects / (Withdrawn tagged projects + Operational tagged projects)
-
-**Untagged withdrawal rate:**
-
-Withdrawn untagged projects / (Withdrawn untagged projects + Operational untagged projects)
-
-The difference between these withdrawal rates is measured in percentage points. A positive difference indicates that projects tagged for network upgrades have a higher observed withdrawal rate.
-
-Active and suspended projects are excluded from the primary comparison because their final outcomes remain unresolved. Projects without sufficient searchable information are treated as unscored rather than automatically classified as having no upgrades.
-
-#### Sensitivity and Subgroup Analysis
-
-Because semantic classifications depend on the selected similarity threshold, we examine alternative thresholds to determine whether the observed relationships remain consistent.
-
-We also conduct subgroup comparisons based on generation technology, project capacity, and queue entry year. An optional logistic regression specification allows us to examine the relationship between upgrade classifications and withdrawal while accounting for selected project characteristics.
 
 ### Findings
 
